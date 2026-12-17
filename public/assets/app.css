@@ -147,3 +147,24 @@ textarea.field{height:auto;padding:12px 14px;line-height:1.5}
 .skip{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--primary);color:#fff;padding:10px 18px;border-radius:999px;font-weight:500}
 .skip:focus{left:8px}
 main:focus{outline:none}
+
+/* Floating top bar: sticks to the top and becomes a pill with a soft shadow once you scroll */
+.shell{overflow:visible;overflow-x:clip}
+.topbar{position:sticky;top:10px;z-index:50;border:1px solid transparent;border-radius:999px}
+@media (prefers-reduced-motion:no-preference){.topbar{transition:max-width .25s,padding .25s,background .25s,box-shadow .25s,border-color .25s}}
+body.scrolled .topbar{max-width:1040px;padding:8px 12px 8px 20px;background:var(--card-soft);border-color:var(--line);box-shadow:0 8px 28px var(--shadow-lg);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@media (max-width:700px){body.scrolled .topbar{border-radius:22px;padding:8px 14px;margin:0 8px}}
+.brand-logo{height:34px;width:auto;max-width:200px;object-fit:contain;display:block}
+
+/* Invoice document */
+.inv-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.inv-title{text-align:right}.inv-word{font-size:30px;font-weight:600;letter-spacing:.06em}.inv-num{font-size:17px;color:var(--muted);margin:2px 0 8px}
+.inv-total{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px;font-size:22px;font-weight:600}
+.inv-paid{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--ok-bg);color:var(--ok-fg);font-weight:500}
+@media print{
+  body{background:#fff !important;color:#000}
+  .topbar,.hills,.no-print,.skip,.page-head .row{display:none !important}
+  .shell{overflow:visible}.page{padding:0;max-width:none}
+  .card{box-shadow:none;border:0;background:#fff}
+  .invoice-doc{color:#000}.invoice-doc .muted{color:#444}
+}

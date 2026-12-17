@@ -71,6 +71,8 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
     <div style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)">Billing</span><b style="font-weight:500" data-sum-cycle>-</b></div>
     <div style="height:1px;background:var(--line2)"></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--muted)">Total</span><span style="font-size:30px;font-weight:600" data-sum-total>-</span></div>
+    <?php if (!empty($vatRate) && (float) $vatRate > 0): ?><p class="muted" style="margin:0;font-size:13px">Prices include VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%).</p><?php endif; ?>
+    <?php if (!empty($hasTerms)): ?><p class="muted" style="margin:0;font-size:13px">By ordering you agree to our <a class="lnk" href="<?= e($base) ?>/terms" target="_blank" rel="noopener">terms and conditions</a>.</p><?php endif; ?>
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:15px">
       <legend style="font-size:14px;color:var(--muted);margin-bottom:8px">Pay with</legend>
       <?php foreach ($methods as $key => $label): ?>

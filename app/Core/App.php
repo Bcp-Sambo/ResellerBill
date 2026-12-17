@@ -57,7 +57,17 @@ final class App
 
     public function view(): View
     {
-        return $this->view ??= new View($this->root . '/views');
+        if ($this->view === null) {
+            $this->view = new View($this->root . '/views');
+            $this->view->shareLazy('logoFile', function (): string {
+                try {
+                    return (new \ResellerBill\Services\Branding($this->settings(), $this->root))->file();
+                } catch (\Throwable) {
+                    return '';
+                }
+            });
+        }
+        return $this->view;
     }
 
     public function audit(): Audit
@@ -67,7 +77,7 @@ final class App
 
     public function mailer(): Mailer
     {
-        return new Mailer($this->db(), $this->settings(), $this->root);
+        return new Mailer($this->db(), $this->settings(), $this->root, (string) $this->config->get('app_url', ''));
     }
 
     /** WHM client from saved settings, or null if WHM is not set up yet. */

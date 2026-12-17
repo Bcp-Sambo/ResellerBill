@@ -116,6 +116,10 @@ final class InvoicesController extends BaseController
             'items' => $db->all('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id', [$inv['id']]),
             'payments' => $db->all('SELECT * FROM payments WHERE invoice_id = ? ORDER BY id', [$inv['id']]),
             'd' => Invoicing::describe($inv, $this->today()),
+            'scripts' => ['print.js'],
+            'bank' => (string) $this->app->settings()->get('bank_details', ''),
+            'billTo' => ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email']],
+            'brand' => Invoicing::brand($this->app->settings()),
         ], 'invoices', $inv['number']);
     }
 

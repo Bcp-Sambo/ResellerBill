@@ -41,6 +41,8 @@ final class OrderController extends BaseController
         return $this->page($r, 'portal/order', [
             'packages' => $pk,
             'methods' => $this->methods(),
+            'hasTerms' => trim((string) $this->app->settings()->get('invoice_terms', '')) !== '',
+            'vatRate' => (string) $this->app->settings()->get('vat_rate', ''),
             'old' => $old + ['cycle' => $cycle],
             'error' => $error,
             'loggedIn' => $client !== null,

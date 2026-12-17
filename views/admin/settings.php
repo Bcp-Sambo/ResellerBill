@@ -19,7 +19,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
 <div class="page-head"><div><h1>Settings</h1><p>Company, WHM, email and billing rules.</p></div></div>
 <?php if ($errors): ?><p class="alert bad" role="alert">Some settings need attention. Nothing was saved.</p><?php endif; ?>
 
-<form method="post" action="<?= e($base) ?>/admin/settings" style="display:flex;flex-direction:column;gap:20px">
+<form method="post" action="<?= e($base) ?>/admin/settings" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:20px">
   <?= $csrf->field() ?>
 
   <section class="card section" aria-labelledby="h_company">
@@ -28,6 +28,27 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
       <?php $input('company_name', 'Company name') ?>
       <?php $input('support_email', 'Support email', 'email', 'Shown to customers and used as the default sender.') ?>
     </div>
+    <div class="fld"><label for="f_company_address">Company address</label>
+      <textarea class="field" id="f_company_address" name="company_address" rows="3"><?= e($v['company_address'] ?? '') ?></textarea>
+      <span class="hint">Printed on invoices and at the bottom of emails.</span>
+    </div>
+    <div class="grid2">
+      <?php $input('company_phone', 'Phone number', 'text', 'Shown on invoices and emails.') ?>
+      <?php $input('company_website', 'Website', 'text', 'For example https://yourcompany.com') ?>
+      <?php $input('company_tax_id', 'Tax ID / RC number', 'text', 'Printed on invoices. Leave empty if you have none.') ?>
+      <?php $input('vat_rate', 'VAT rate (%)', 'text', 'Leave empty if you do not charge VAT. Enter prices with VAT already included; invoices then show how much of the total is VAT. Example: 7.5', 'inputmode="decimal"') ?>
+    </div>
+    <div class="fld"><label for="f_invoice_terms">Terms and conditions</label>
+      <textarea class="field" id="f_invoice_terms" name="invoice_terms" rows="6"><?= e($v['invoice_terms'] ?? '') ?></textarea>
+      <span class="hint">Printed at the bottom of every invoice and shown on a public page at /terms, linked from the order page.</span>
+    </div>
+    <div class="fld"><label for="f_logo">Logo</label>
+      <?php if (!empty($logoFile)): ?><div style="margin:4px 0 8px"><img src="<?= e($base) ?>/uploads/<?= e($logoFile) ?>" alt="Current logo" style="max-height:56px;max-width:240px"> <label style="display:inline-flex;gap:6px;align-items:center;margin-left:12px;font-size:14px"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label></div><?php endif; ?>
+      <input class="field" id="f_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"<?= isset($errors['logo']) ? ' aria-invalid="true" aria-describedby="e_logo"' : '' ?>>
+      <span class="hint">PNG, JPG or WebP, under 500 KB, ideally a wide image about 40 px tall. Used on every page, invoices and emails.</span>
+      <?php if (isset($errors['logo'])): ?><span class="hint" id="e_logo" role="alert" style="color:var(--bad-fg)"><?= e($errors['logo']) ?></span><?php endif; ?>
+    </div>
+    <p style="margin:0"><a class="lnk" href="<?= e($base) ?>/admin/emails">Preview every email customers receive</a></p>
     <div class="fld"><label for="f_timezone">Timezone</label>
       <select class="field" id="f_timezone" name="timezone">
         <?php foreach ($timezones as $tz): ?><option<?= ($v['timezone'] ?? 'Africa/Lagos') === $tz ? ' selected' : '' ?>><?= e($tz) ?></option><?php endforeach; ?>

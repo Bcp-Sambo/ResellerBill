@@ -14,6 +14,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
 <script src="<?= e($base) ?>/assets/theme.js"></script>
+<script src="<?= e($base) ?>/assets/nav-scroll.js" defer></script>
 <?php foreach ($scripts ?? [] as $js): ?><script src="<?= e($base) ?>/assets/<?= e($js) ?>" defer></script><?php endforeach; ?>
 </head>
 <body>

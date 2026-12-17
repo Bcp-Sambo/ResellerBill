@@ -12,7 +12,26 @@ final class Mailer
 {
     private string $lastError = '';
 
-    public function __construct(private Db $db, private Settings $settings, private string $root) {}
+    public function __construct(private Db $db, private Settings $settings, private string $root, private string $appUrl = '') {}
+
+    /** Wraps an email body in the branded frame: logo or company name on top, company details below. */
+    public function frame(string $html): string
+    {
+        $company = (string) $this->settings->get('company_name', 'ResellerBill');
+        $address = trim((string) $this->settings->get('company_address', ''));
+        $contact = implode(' · ', array_filter([(string) $this->settings->get('company_phone', ''), (string) $this->settings->get('company_website', '')]));
+        $logo = (string) $this->settings->get('logo_file', '');
+        $base = rtrim($this->appUrl, '/');
+        $e = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $head = ($logo !== '' && $base !== '' && preg_match('/^logo-[a-f0-9]+\.(png|jpg|webp)$/', $logo))
+            ? '<img src="' . $e($base . '/uploads/' . $logo) . '" alt="' . $e($company) . '" height="40" style="height:40px;width:auto;max-width:220px;display:block;border:0">'
+            : '<div style="font-size:20px;font-weight:bold;color:#0F172A">' . $e($company) . '</div>';
+        return '<div style="background:#EEF0FF;padding:24px 12px;font-family:Arial,sans-serif">'
+            . '<div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #E3E6F5;border-radius:16px;padding:28px">'
+            . '<div style="padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #E3E6F5">' . $head . '</div>'
+            . $html . '</div>'
+            . '<div style="max-width:600px;margin:12px auto 0;text-align:center;color:#5B6478;font-size:12px;line-height:1.5">' . $e($company) . ($address !== '' ? '<br>' . nl2br($e($address)) : '') . ($contact !== '' ? '<br>' . $e($contact) : '') . '</div></div>';
+    }
 
     public function lastError(): string
     {
@@ -23,7 +42,7 @@ final class Mailer
     {
         $this->lastError = '';
         try {
-            $this->deliver($to, $subject, $html, $text);
+            $this->deliver($to, $subject, $this->frame($html), $text);
             $this->record($to, $subject, $template, 'sent', null);
             return true;
         } catch (\Throwable $e) {

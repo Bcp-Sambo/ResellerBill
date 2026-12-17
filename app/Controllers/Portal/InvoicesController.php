@@ -42,6 +42,9 @@ final class InvoicesController extends BaseController
             'bank' => (string) $this->app->settings()->get('bank_details', ''),
             'canPay' => $this->app->gateway('paystack') !== null,
             'companyName' => (string) $this->app->settings()->get('company_name', ''),
+            'scripts' => ['print.js'],
+            'billTo' => ['name' => (string) $this->client()['name'], 'email' => (string) $this->client()['email']],
+            'brand' => \ResellerBill\Services\Invoicing::brand($this->app->settings()),
         ], 'invoices', $found['invoice']['number']);
     }
 }

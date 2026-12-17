@@ -163,4 +163,30 @@ final class Invoicing
             default => ['label' => 'Sent', 'tone' => 'info'],
         };
     }
+
+    /** Company details printed at the top of an invoice. @return array<string,string> */
+    public static function brand(\ResellerBill\Models\Settings $s): array
+    {
+        return [
+            'name' => (string) $s->get('company_name', 'ResellerBill'),
+            'address' => (string) $s->get('company_address', ''),
+            'email' => (string) $s->get('support_email', ''),
+            'phone' => (string) $s->get('company_phone', ''),
+            'website' => (string) $s->get('company_website', ''),
+            'tax_id' => (string) $s->get('company_tax_id', ''),
+            'vat_rate' => (string) $s->get('vat_rate', ''),
+            'terms' => trim((string) $s->get('invoice_terms', '')),
+        ];
+    }
+
+    /** The VAT already inside a VAT-inclusive total, in kobo. Prices are entered with VAT included, so totals never change. */
+    public static function vatIncluded(int $totalKobo, string $ratePercent): int
+    {
+        $bp = (int) round((float) $ratePercent * 100);
+        if ($bp <= 0) {
+            return 0;
+        }
+        $net = intdiv($totalKobo * 10000 + intdiv(10000 + $bp, 2), 10000 + $bp);
+        return $totalKobo - $net;
+    }
 }

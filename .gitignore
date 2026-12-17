@@ -4,3 +4,5 @@
 /storage/*.lock
 .env
 *.zip
+/public/uploads/*
+!/public/uploads/.htaccess
