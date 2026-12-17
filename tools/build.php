@@ -30,6 +30,9 @@ foreach (['app', 'public', 'views', 'migrations', 'vendor-lite'] as $dir) {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {
         $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($root) + 1));
+        if (str_starts_with($rel, 'public/uploads/')) {
+            continue; // the owner's own logo and favicon; never packed
+        }
         if (!isset($tracked[$rel])) {
             fwrite(STDERR, "Cannot build: $rel exists but git does not track it. Run: git add $rel\n");
             exit(1);
