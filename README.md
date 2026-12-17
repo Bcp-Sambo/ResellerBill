@@ -112,4 +112,4 @@ Flutterwave, support tickets (planned 1.1), domain registration and partial paym
     php tests/run.php        # needs PHP 8.1+ and a local MySQL for a throwaway test database
     php tools/build.php      # builds resellerbill-<version>.zip from tracked files
 
-See `CONTRIBUTING.md`. Built by Bubble Bot Solutions, Lagos.
+See `CONTRIBUTING.md`. Built by Kabiru Sambo, Lagos.
