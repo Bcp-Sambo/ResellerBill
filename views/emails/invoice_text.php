@@ -13,6 +13,11 @@ Invoice <?= $inv['number'] ?> from <?= $company ?> was due on <?= Format::date($
 <?= $kind === 'reminder' ? 'Friendly reminder: invoice' : 'Invoice' ?> <?= $inv['number'] ?> from <?= $company ?>, due <?= Format::date($inv['due_date']) ?>.
 <?php endif; ?>
 
+<?php if (!empty($billTo)): ?>Billed to:
+<?= $inv['client_name'] ?>
+<?= $billTo ?>
+
+<?php endif; ?>
 <?php foreach ($items as $it): ?>
 - <?= $it['description'] ?><?= (int) $it['qty'] > 1 ? ' x ' . (int) $it['qty'] : '' ?>: <?= Money::format((int) $it['qty'] * (int) $it['unit_kobo']) ?>
 <?php $term = ResellerBill\Services\Invoicing::termText($it['period_start'] ?? null, $it['period_end'] ?? null); if ($term !== ''): ?>  <?= $term ?>

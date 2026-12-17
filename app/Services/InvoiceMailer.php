@@ -50,6 +50,7 @@ final class InvoiceMailer
                 'vatRate' => (string) $this->settings->get('vat_rate', ''),
                 'hasPdf' => false,
             ];
+            $data['billTo'] = ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']]);
             $data['vat'] = Invoicing::vatIncluded((int) $inv['total_kobo'], $data['vatRate']);
             $attachments = [];
             // The first email about an invoice, and the receipt, carry a PDF copy. Reminders only link to it.

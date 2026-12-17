@@ -12,6 +12,7 @@ use ResellerBill\Core\Money;
 <p><?= $kind === 'reminder' ? 'This is a friendly reminder that invoice' : 'Here is invoice' ?> <b><?= e($inv['number']) ?></b> from <?= e($company) ?>, due <b><?= e(Format::date($inv['due_date'])) ?></b>.</p>
 <?php endif; ?>
 <table style="width:100%;margin:14px 0;background:#F5F6FF;border-radius:10px;padding:12px" cellpadding="4"><tr><td style="color:#5B6478">Invoice</td><td style="text-align:right"><b><?= e($inv['number']) ?></b></td></tr>
+<?php if (!empty($billTo)): ?><tr><td style="color:#5B6478;vertical-align:top">Billed to</td><td style="text-align:right"><?= e($inv['client_name']) ?><br><span style="color:#5B6478"><?= nl2br(e($billTo)) ?></span></td></tr><?php endif; ?>
 <tr><td style="color:#5B6478">Due date</td><td style="text-align:right"><?= e(Format::date($inv['due_date'])) ?></td></tr>
 <tr><td style="color:#5B6478">Amount due</td><td style="text-align:right"><b><?= e(Money::format((int) $inv['total_kobo'])) ?></b></td></tr></table>
 <table style="border-collapse:collapse;width:100%;margin:12px 0">

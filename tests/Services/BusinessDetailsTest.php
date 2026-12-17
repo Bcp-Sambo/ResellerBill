@@ -27,4 +27,23 @@ final class BusinessDetailsTest extends TestCase
             $this->assertTrue(isset(SettingsValidator::validate($base + ['vat_rate' => $bad])['errors']['vat_rate']), $bad);
         }
     }
+
+    public function testInvoiceEmailsShowTheCustomerAddressOnlyWhenThereIsOne(): void
+    {
+        $view = new \ResellerBill\Core\View(dirname(__DIR__, 2) . '/views');
+        $base = [
+            'inv' => ['number' => 'INV-0001', 'client_name' => 'Ada Obi', 'due_date' => '2027-01-15', 'total_kobo' => 100000, 'kind' => 'renewal'],
+            'items' => [['description' => 'Hosting', 'qty' => 1, 'unit_kobo' => 100000]],
+            'company' => 'TestCo', 'bank' => '', 'link' => 'https://x.test/i/1', 'kind' => 'invoice', 'suspendOn' => null, 'vatRate' => '', 'vat' => 0, 'hasPdf' => false,
+        ];
+        $with = $base + ['billTo' => "5 Marina Road\nLagos, Lagos\nNigeria"];
+        foreach (['emails/invoice', 'emails/invoice_text'] as $tpl) {
+            $out = $view->render($tpl, $with);
+            $this->assertTrue(str_contains($out, '5 Marina Road') && str_contains($out, 'Nigeria') && str_contains($out, 'Billed to'), $tpl . ' shows the address');
+            $none = $view->render($tpl, $base + ['billTo' => '']);
+            $this->assertTrue(!str_contains($none, 'Billed to'), $tpl . ' hides the block when empty');
+        }
+        $html = $view->render('emails/invoice', $base + ['billTo' => '<script>x</script>']);
+        $this->assertTrue(!str_contains($html, '<script>'), 'address is escaped');
+    }
 }
