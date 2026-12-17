@@ -1,0 +1,5 @@
+config.php
+storage/logs/*
+storage/*.lock
+.env
+*.zip
