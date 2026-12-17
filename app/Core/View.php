@@ -15,6 +15,12 @@ final class View
         return $layout === null ? $html : $this->capture($layout, $data + ['content' => $html]);
     }
 
+    /** Echo a partial from inside a template: <?php $this->include("partials/logo") ?> */
+    public function include(string $template, array $data = []): void
+    {
+        echo $this->capture($template, $data);
+    }
+
     private function capture(string $template, array $data): string
     {
         $file = $this->dir . '/' . $template . '.php';

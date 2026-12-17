@@ -1,0 +1,46 @@
+<?php
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** @var string $content  @var string $area 'admin'|'portal'  @var array $nav  @var string $active */
+$logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
+?>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><?= e($title) ?> · <?= e($company ?? 'ResellerBill') ?></title>
+<link rel="preload" href="<?= e($base) ?>/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
+</head>
+<body>
+<div class="shell">
+<?php $this->include('partials/hills') ?>
+<header class="topbar">
+  <div class="topbar-l">
+    <?php $this->include('partials/logo') ?>
+    <nav class="nav" aria-label="Main">
+      <?php foreach ($nav as [$label, $path, $key]): ?>
+        <a href="<?= e($base . $path) ?>"<?= $key === $active ? ' class="on" aria-current="page"' : '' ?>><?= e($label) ?></a>
+      <?php endforeach; ?>
+    </nav>
+  </div>
+  <div class="topbar-r">
+    <?php if ($area === 'admin'): ?><span class="chip info">Admin</span><?php endif; ?>
+    <form method="post" action="<?= e($base . '/' . $logoutAction) ?>">
+      <?= $csrf->field() ?>
+      <button class="avatar" aria-label="Sign out <?= e($userName) ?>" title="Sign out">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      </button>
+    </form>
+  </div>
+</header>
+<main class="page">
+  <?php if (!empty($flash)): ?>
+    <p class="alert <?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></p>
+  <?php endif; ?>
+  <?= $content ?>
+</main>
+</div>
+</body>
+</html>

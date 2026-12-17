@@ -1,0 +1,4 @@
+PHPMailer (PHPMailer.php, SMTP.php, Exception.php), copied unmodified, no Composer.
+Copyright Marcus Bointon, Jim Jagielski, Andy Prevost and contributors.
+Licensed under the GNU Lesser General Public License v2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Project: https://github.com/PHPMailer/PHPMailer

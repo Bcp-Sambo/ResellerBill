@@ -2,7 +2,7 @@
 <h2>Server requirements</h2>
 <ul class="checks">
 <?php foreach ($rows as $r): ?>
-  <li class="<?= $r['ok'] ? 'ok' : 'bad' ?>">
+  <li class="<?= $r['ok'] ? 'pass' : 'fail' ?>">
     <strong><?= $r['ok'] ? 'OK' : 'Missing' ?></strong> <?= e($r['label']) ?>
     <?php if (!$r['ok']): ?><div class="muted"><?= e($r['hint']) ?></div><?php endif; ?>
   </li>

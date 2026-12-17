@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/TestCase.php';
+require __DIR__ . '/DbTestCase.php';
 
 $filter = $argv[1] ?? null;
-$pass = 0; $fail = 0;
+$pass = 0; $fail = 0; $skip = 0;
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__, FilesystemIterator::SKIP_DOTS));
 foreach ($it as $f) {
     if (!str_ends_with($f->getFilename(), 'Test.php')) { continue; }
@@ -18,8 +19,9 @@ foreach (get_declared_classes() as $class) {
         if (!str_starts_with($m, 'test')) { continue; }
         if ($filter && !str_contains("$class::$m", $filter)) { continue; }
         try { (new $class())->$m(); $pass++; echo "PASS $class::$m\n"; }
+        catch (\ResellerBill\Tests\SkipException $e) { $skip++; echo "SKIP $class::$m (" . $e->getMessage() . ")\n"; }
         catch (\Throwable $e) { $fail++; echo "FAIL $class::$m — " . $e->getMessage() . "\n"; }
     }
 }
-echo "\n$pass passed, $fail failed\n";
+echo "\n$pass passed, $fail failed, $skip skipped\n";
 exit($fail > 0 ? 1 : 0);

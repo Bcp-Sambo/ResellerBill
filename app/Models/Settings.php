@@ -23,6 +23,12 @@ final class Settings
         return in_array($key, self::SECRET_KEYS, true) && $v !== '' ? $this->crypto->decrypt((string) $v) : (string) $v;
     }
 
+    /** True if a non-empty value is saved. Use this (not get) to show a secret as "saved" without exposing it. */
+    public function isSet(string $key): bool
+    {
+        return (string) $this->db->value('SELECT `value` FROM settings WHERE `key` = ?', [$key]) !== '';
+    }
+
     public function set(string $key, string $value): void
     {
         $stored = in_array($key, self::SECRET_KEYS, true) && $value !== '' ? $this->crypto->encrypt($value) : $value;

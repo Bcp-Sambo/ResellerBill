@@ -35,3 +35,6 @@ abstract class TestCase
         throw new \RuntimeException("expected $class, nothing thrown");
     }
 }
+
+/** Thrown by a test that cannot run here (for example no local MySQL). Counted as skipped, not failed. */
+final class SkipException extends \RuntimeException {}

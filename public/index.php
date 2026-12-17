@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 declare(strict_types=1);
 
+use ResellerBill\Core\App;
+use ResellerBill\Core\Config;
 use ResellerBill\Core\ErrorHandler;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
 use ResellerBill\Core\Router;
+use ResellerBill\Core\Session;
 use ResellerBill\Services\Installer;
 
 $root = dirname(__DIR__);
@@ -18,6 +21,13 @@ if (!Installer::isInstalled($root)) {
     exit;
 }
 
+$app = new App($root, Config::load($root . '/config.php'));
+
+// Admin and customer areas use different session cookies.
+if ($request->path === '/admin' || str_starts_with($request->path, '/admin/')) {
+    Session::start('rb_admin', $request->isHttps());
+}
+
 $router = new Router();
-$router->get('/', fn() => Response::html('<!doctype html><meta charset="utf-8"><title>ResellerBill</title><p style="font-family:sans-serif;margin:2rem">ResellerBill is installed. Admin login arrives in the next milestone.</p>'));
+(require $root . '/app/routes.php')($router, $app);
 $router->dispatch($request)->send();
