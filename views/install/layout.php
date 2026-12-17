@@ -13,11 +13,14 @@ $step = $step ?? '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Install ResellerBill</title>
+<link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
+<script src="<?= e($base) ?>/assets/theme.js"></script>
 </head>
 <body>
 <main class="wrap">
-  <h1>Install ResellerBill</h1>
+  <header class="install-head"><?php $this->include('partials/logo') ?><?php $this->include('partials/theme_toggle') ?></header>
+  <p class="install-sub">Set up your billing system in a few minutes.</p>
   <?php if ($steps): ?>
   <ol class="steps" aria-label="Progress">
     <?php foreach ($steps as $i => $s): ?>
@@ -27,5 +30,6 @@ $step = $step ?? '';
   <?php endif; ?>
   <section class="card"><?= $content ?></section>
 </main>
+<script src="<?= e($base) ?>/assets/testconn.js" defer></script>
 </body>
 </html>

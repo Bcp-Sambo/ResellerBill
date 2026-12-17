@@ -7,7 +7,9 @@
 <meta name="robots" content="noindex">
 <title><?= e($title ?? 'ResellerBill') ?></title>
 <link rel="preload" href="<?= e($base) ?>/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
+<script src="<?= e($base) ?>/assets/theme.js"></script>
 </head>
 <body>
 <?= $content ?>

@@ -1,7 +1,7 @@
 <?php // SPDX-License-Identifier: AGPL-3.0-or-later ?>
 <div class="auth">
   <div class="auth-l">
-    <div><?php $this->include('partials/logo') ?></div>
+    <div class="auth-top"><?php $this->include("partials/logo") ?><?php $this->include("partials/theme_toggle") ?></div>
     <div class="auth-c">
       <div class="card auth-card">
         <?php if ($valid): ?>

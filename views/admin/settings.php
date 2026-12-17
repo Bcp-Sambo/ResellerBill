@@ -6,7 +6,7 @@ $input = function (string $key, string $label, string $type = 'text', string $hi
     <input class="field" id="f_<?= e($key) ?>" name="<?= e($key) ?>" type="<?= e($type) ?>" value="<?= e($v[$key] ?? '') ?>" <?= $extra ?>
       <?= isset($errors[$key]) ? 'aria-invalid="true" aria-describedby="e_' . e($key) . '"' : '' ?>>
     <?php if ($hint): ?><span class="hint"><?= e($hint) ?></span><?php endif; ?>
-    <?php if (isset($errors[$key])): ?><span class="hint" id="e_<?= e($key) ?>" role="alert" style="color:#B91C1C"><?= e($errors[$key]) ?></span><?php endif; ?>
+    <?php if (isset($errors[$key])): ?><span class="hint" id="e_<?= e($key) ?>" role="alert" style="color:var(--bad-fg)"><?= e($errors[$key]) ?></span><?php endif; ?>
   </div>
 <?php };
 $secret = function (string $key, string $label, string $hint = '') use ($saved): void { ?>
@@ -32,7 +32,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
       <select class="field" id="f_timezone" name="timezone">
         <?php foreach ($timezones as $tz): ?><option<?= ($v['timezone'] ?? 'Africa/Lagos') === $tz ? ' selected' : '' ?>><?= e($tz) ?></option><?php endforeach; ?>
       </select>
-      <?php if (isset($errors['timezone'])): ?><span class="hint" role="alert" style="color:#B91C1C"><?= e($errors['timezone']) ?></span><?php endif; ?>
+      <?php if (isset($errors['timezone'])): ?><span class="hint" role="alert" style="color:var(--bad-fg)"><?= e($errors['timezone']) ?></span><?php endif; ?>
     </div>
   </section>
 
@@ -85,9 +85,10 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
   <h2 id="h_tests">Test your settings</h2>
   <p class="sub">Save first, then test. These use the saved values.</p>
   <div class="row" style="margin-top:0">
-    <form method="post" action="<?= e($base) ?>/admin/settings/test-email"><?= $csrf->field() ?><button class="btn2">Send test email to me</button></form>
-    <form method="post" action="<?= e($base) ?>/admin/settings/test-whm"><?= $csrf->field() ?><button class="btn2">Test WHM connection</button></form>
+    <form method="post" action="<?= e($base) ?>/admin/settings/test-email" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Send test email to me</button></form>
+    <form method="post" action="<?= e($base) ?>/admin/settings/test-whm" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test WHM connection</button></form>
   </div>
+  <div class="status" data-status-shared hidden role="status" aria-live="polite"></div>
 </section>
 
 <section class="card section" aria-labelledby="h_cron">
@@ -97,3 +98,5 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
   <pre><?= e($cronUrl) ?></pre>
   <pre><?= e($cronCli) ?></pre>
 </section>
+
+<script src="<?= e($base) ?>/assets/testconn.js" defer></script>

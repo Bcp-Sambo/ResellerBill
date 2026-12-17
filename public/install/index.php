@@ -44,6 +44,41 @@ if ($request->isPost()) {
         $page('locked', ['step' => $step, 'message' => 'Your session expired. Reload the page and try again.'], 400);
         exit;
     }
+    // Live "Test connection" used by the animated buttons. Same checks as the real step, but nothing is saved.
+    if ($request->input('ajax') === '1' && in_array($step, ['database', 'whm'], true)) {
+        $reply = static function (bool $ok, string $message): void {
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo json_encode(['ok' => $ok, 'message' => $message]);
+            exit;
+        };
+        if ($step === 'database') {
+            $host = $request->input('host', 'localhost');
+            $name = $request->input('name');
+            $user = $request->input('user');
+            if ($name === '' || $user === '') {
+                $reply(false, 'Enter the database name and user.');
+            }
+            try {
+                Db::connect($host, $name, $user, (string) ($request->post['pass'] ?? ''));
+            } catch (PDOException $e) {
+                $reply(false, 'Could not connect: ' . $e->getMessage());
+            }
+            $reply(true, 'Connected to the database.');
+        }
+        $host = Installer::cleanHost($request->input('host'));
+        $user = $request->input('user');
+        $token = (string) ($request->post['token'] ?? '');
+        if ($host === '' || $user === '' || $token === '') {
+            $reply(false, 'Enter the WHM host, username and API token.');
+        }
+        try {
+            $count = count((new WhmClient($host, $user, $token, new CurlHttp(15)))->listAccounts());
+        } catch (Throwable $e) {
+            $reply(false, Installer::explainWhmError($e->getMessage()));
+        }
+        $reply(true, "Connected to WHM. Found $count account" . ($count === 1 ? '' : 's') . '.');
+    }
     try {
         switch ($step) {
             case 'requirements':

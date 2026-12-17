@@ -78,8 +78,7 @@ final class SettingsController extends BaseController
             'This is a test email from ResellerBill. Your email settings work.',
             'test'
         );
-        Flash::set($ok ? 'ok' : 'bad', $ok ? "Test email sent to {$admin['email']}." : 'Could not send: ' . $mailer->lastError());
-        return Response::redirect($r->url('admin/settings'));
+        return $this->testResult($r, $ok, $ok ? "Test email sent to {$admin['email']}." : 'Could not send: ' . $mailer->lastError());
     }
 
     public function testWhm(Request $r): Response
@@ -92,15 +91,23 @@ final class SettingsController extends BaseController
         $user = (string) $s->get('whm_user', '');
         $token = (string) $s->get('whm_token', '');
         if ($host === '' || $user === '' || $token === '') {
-            Flash::set('bad', 'Save the WHM host, username and token first.');
-        } else {
-            try {
-                $n = count((new WhmClient($host, $user, $token, new CurlHttp(15)))->listAccounts());
-                Flash::set('ok', "Connected to WHM. Found $n accounts.");
-            } catch (\Throwable $e) {
-                Flash::set('bad', Installer::explainWhmError($e->getMessage()));
-            }
+            return $this->testResult($r, false, 'Save the WHM host, username and token first.');
         }
+        try {
+            $n = count((new WhmClient($host, $user, $token, new CurlHttp(15)))->listAccounts());
+            return $this->testResult($r, true, "Connected to WHM. Found $n account" . ($n === 1 ? '' : 's') . '.');
+        } catch (\Throwable $e) {
+            return $this->testResult($r, false, Installer::explainWhmError($e->getMessage()));
+        }
+    }
+
+    /** Animated buttons ask for JSON; without JavaScript the page reloads with a message as before. */
+    private function testResult(Request $r, bool $ok, string $message): Response
+    {
+        if ($r->input('ajax') === '1') {
+            return Response::json(['ok' => $ok, 'message' => $message]);
+        }
+        Flash::set($ok ? 'ok' : 'bad', $message);
         return Response::redirect($r->url('admin/settings'));
     }
 }

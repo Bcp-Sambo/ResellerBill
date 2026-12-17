@@ -11,7 +11,9 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <meta name="robots" content="noindex">
 <title><?= e($title) ?> · <?= e($company ?? 'ResellerBill') ?></title>
 <link rel="preload" href="<?= e($base) ?>/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
+<script src="<?= e($base) ?>/assets/theme.js"></script>
 <?php foreach ($scripts ?? [] as $js): ?><script src="<?= e($base) ?>/assets/<?= e($js) ?>" defer></script><?php endforeach; ?>
 </head>
 <body>
@@ -28,6 +30,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
   </div>
   <div class="topbar-r">
     <?php if ($area === 'admin'): ?><span class="chip info">Admin</span><?php endif; ?>
+    <?php $this->include("partials/theme_toggle") ?>
     <form method="post" action="<?= e($base . '/' . $logoutAction) ?>">
       <?= $csrf->field() ?>
       <button class="avatar" aria-label="Sign out <?= e($userName) ?>" title="Sign out">
