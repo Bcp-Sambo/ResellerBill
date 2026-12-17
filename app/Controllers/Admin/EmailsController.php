@@ -45,12 +45,14 @@ final class EmailsController extends BaseController
         $inv = ['number' => 'INV-0042', 'client_name' => 'Adaeze Okonkwo', 'due_date' => date('Y-m-d', strtotime('+7 days')), 'total_kobo' => 2500000, 'kind' => 'renewal'];
         $invoice = [
             'inv' => $inv,
-            'items' => [['description' => 'Business hosting, yearly (adaezestyle.ng)', 'qty' => 1, 'unit_kobo' => 2400000], ['description' => 'SSL certificate', 'qty' => 1, 'unit_kobo' => 100000]],
+            'items' => [['description' => 'Business hosting, yearly (adaezestyle.ng)', 'qty' => 1, 'unit_kobo' => 2400000] + \ResellerBill\Services\Invoicing::period(date('Y-m-d', strtotime('+7 days')), 'yearly'), ['description' => 'SSL certificate', 'qty' => 1, 'unit_kobo' => 100000]],
+            'vatRate' => (string) $s->get('vat_rate', ''), 'vat' => \ResellerBill\Services\Invoicing::vatIncluded(2500000, (string) $s->get('vat_rate', '')), 'hasPdf' => in_array($key, ['invoice', 'receipt'], true),
             'company' => $company, 'bank' => (string) $s->get('bank_details', ''), 'link' => $base . '/portal/invoices/1', 'kind' => $key, 'suspendOn' => date('Y-m-d', strtotime('+4 days')),
         ];
         if ($key === 'overdue') {
             $invoice['inv']['due_date'] = date('Y-m-d', strtotime('-1 day'));
         }
+        $invoice['inv']['paid_at'] = date('Y-m-d H:i:s');
         $data = match ($key) {
             'welcome' => ['o' => ['name' => 'Adaeze Okonkwo', 'domain' => 'adaezestyle.ng', 'cpanel_user' => 'adaezest'], 'company' => $company, 'link' => $base . '/login'],
             'login_link' => ['name' => 'Adaeze Okonkwo', 'link' => $base . '/login/verify?token=EXAMPLE', 'company' => $company],

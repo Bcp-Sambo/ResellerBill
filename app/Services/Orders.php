@@ -94,7 +94,7 @@ final class Orders
                 'status' => 'sent',
                 'order_id' => $orderId,
                 'due_date' => Format::today($this->timezone),
-                'items' => [['description' => sprintf('%s hosting, %s (%s)', $pkg['name'], $domain, $cycle), 'qty' => 1, 'unit_kobo' => $amount, 'package_id' => $packageId]],
+                'items' => [['description' => sprintf('%s hosting, %s (%s)', $pkg['name'], $domain, $cycle), 'qty' => 1, 'unit_kobo' => $amount, 'package_id' => $packageId] + Invoicing::period(Format::today($this->timezone), $cycle)],
             ]);
         } catch (\Throwable $e) {
             $this->db->run('DELETE FROM orders WHERE id = ?', [$orderId]);

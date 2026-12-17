@@ -5,6 +5,8 @@ use ResellerBill\Core\Money;
 
 /** @var array $inv  @var array $items  @var array $d  @var array $billTo  @var array $brand  @var string $bank  @var string $logoFile  @var string $base */
 $paid = $inv['status'] === 'paid';
+$vat = ResellerBill\Services\Invoicing::vatIncluded((int) $inv['total_kobo'], $brand['vat_rate']);
+$vatOn = $vat > 0;
 ?>
 <article class="card section invoice-doc" aria-label="<?= $paid ? 'Receipt' : 'Invoice' ?> <?= e($inv['number']) ?>">
   <div class="inv-head">
@@ -15,7 +17,7 @@ $paid = $inv['status'] === 'paid';
       <?php foreach ([$brand['email'], $brand['phone'], $brand['website']] as $line): if ($line !== ''): ?><div class="muted"><?= e($line) ?></div><?php endif; endforeach; ?>
       <?php if ($brand['tax_id'] !== ''): ?><div class="muted">Tax ID / RC: <?= e($brand['tax_id']) ?></div><?php endif; ?>
     </div>
-    <div class="inv-title"><div class="inv-word"><?= $paid ? 'RECEIPT' : 'INVOICE' ?></div><div class="inv-num"><?= e($inv['number']) ?></div><span class="chip <?= e($d['tone']) ?>"><?= e($d['label']) ?></span></div>
+    <div class="inv-title"><div class="inv-word"><?= $paid ? 'RECEIPT' : ($vatOn ? 'TAX INVOICE' : 'INVOICE') ?></div><div class="inv-num"><?= e($inv['number']) ?></div><span class="chip <?= e($d['tone']) ?>"><?= e($d['label']) ?></span></div>
   </div>
   <div class="grid2" style="margin-bottom:18px">
     <div><div class="muted">Billed to</div><div style="font-weight:500"><?= e($billTo['name']) ?></div><div class="muted"><?= e($billTo['email']) ?></div></div>
@@ -24,10 +26,11 @@ $paid = $inv['status'] === 'paid';
     <?php if (!empty($inv['domain'])): ?><div><div class="muted">Service</div><div><?= e($inv['domain']) ?></div></div><?php endif; ?>
   </div>
   <div style="overflow-x:auto"><table><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th style="text-align:right">Amount</th></tr></thead><tbody>
-    <?php foreach ($items as $it): ?><tr><td><?= e($it['description']) ?></td><td><?= (int) $it['qty'] ?></td><td><?= e(Money::format((int) $it['unit_kobo'])) ?></td><td style="text-align:right"><?= e(Money::format((int) $it['qty'] * (int) $it['unit_kobo'])) ?></td></tr><?php endforeach; ?>
+    <?php foreach ($items as $it): ?><tr><td><?= e($it['description']) ?><?php $term = ResellerBill\Services\Invoicing::termText($it['period_start'] ?? null, $it['period_end'] ?? null); if ($term !== ''): ?><div class="muted" style="font-size:13px;font-style:italic"><?= e($term) ?></div><?php endif; ?></td><td><?= (int) $it['qty'] ?></td><td><?= e(Money::format((int) $it['unit_kobo'])) ?></td><td style="text-align:right"><?= e(Money::format((int) $it['qty'] * (int) $it['unit_kobo'])) ?></td></tr><?php endforeach; ?>
   </tbody></table></div>
-  <?php $vat = ResellerBill\Services\Invoicing::vatIncluded((int) $inv['total_kobo'], $brand['vat_rate']); if ($vat > 0): ?>
-    <div class="muted" style="display:flex;justify-content:space-between;padding-top:10px"><span>Includes VAT (<?= e(rtrim(rtrim($brand['vat_rate'], '0'), '.')) ?>%)</span><span><?= e(Money::format($vat)) ?></span></div>
+  <?php if ($vatOn): ?>
+    <div class="muted" style="display:flex;justify-content:space-between;padding-top:10px"><span>Subtotal</span><span><?= e(Money::format((int) $inv['total_kobo'] - $vat)) ?></span></div>
+    <div class="muted" style="display:flex;justify-content:space-between;padding-top:4px"><span>VAT <?= e(rtrim(rtrim($brand['vat_rate'], '0'), '.')) ?>% (included in the total)</span><span><?= e(Money::format($vat)) ?></span></div>
   <?php endif; ?>
   <div class="inv-total"><span>Total</span><span><?= e(Money::format((int) $inv['total_kobo'])) ?></span></div>
   <?php if ($paid): ?>

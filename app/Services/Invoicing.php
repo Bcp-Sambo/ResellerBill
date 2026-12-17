@@ -43,8 +43,8 @@ final class Invoicing
             );
             foreach ($d['items'] as $it) {
                 $db->run(
-                    'INSERT INTO invoice_items (invoice_id, description, qty, unit_kobo, package_id) VALUES (?, ?, ?, ?, ?)',
-                    [$id, $it['description'], $it['qty'], $it['unit_kobo'], $it['package_id'] ?? null]
+                    'INSERT INTO invoice_items (invoice_id, description, qty, unit_kobo, package_id, period_start, period_end) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [$id, $it['description'], $it['qty'], $it['unit_kobo'], $it['package_id'] ?? null, $it['period_start'] ?? null, $it['period_end'] ?? null]
                 );
             }
             return $id;
@@ -68,7 +68,7 @@ final class Invoicing
                 'status' => 'sent',
                 'due_date' => $due,
                 'renewal_for' => $due,
-                'items' => [['description' => $desc, 'qty' => 1, 'unit_kobo' => (int) $service['price_kobo']]],
+                'items' => [['description' => $desc, 'qty' => 1, 'unit_kobo' => (int) $service['price_kobo']] + self::period($due, (string) $service['cycle'])],
             ]);
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {
@@ -162,6 +162,31 @@ final class Invoicing
             $days <= 7 => ['label' => 'Due in ' . $days . ' days', 'tone' => 'warn'],
             default => ['label' => 'Sent', 'tone' => 'info'],
         };
+    }
+
+    /**
+     * The period a payment covers: starts on $start and ends the day before the next cycle begins.
+     * @return array{period_start:string, period_end:string}
+     */
+    public static function period(string $start, string $cycle): array
+    {
+        $end = (new \DateTimeImmutable(Format::addCycle($start, $cycle)))->modify('-1 day')->format('Y-m-d');
+        return ['period_start' => $start, 'period_end' => $end];
+    }
+
+    /** "1-year term (15 Apr 2027 - 14 Apr 2028)", or just the dates when the span is not exactly a month or a year. */
+    public static function termText(?string $start, ?string $end): string
+    {
+        if ($start === null || $end === null || $start === '' || $end === '') {
+            return '';
+        }
+        $dates = Format::date($start) . ' - ' . Format::date($end);
+        foreach (['yearly' => '1-year term', 'monthly' => '1-month term'] as $cycle => $label) {
+            if (self::period($start, $cycle)['period_end'] === $end) {
+                return "$label ($dates)";
+            }
+        }
+        return $dates;
     }
 
     /** Company details printed at the top of an invoice. @return array<string,string> */

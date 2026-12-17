@@ -38,11 +38,18 @@ final class Mailer
         return $this->lastError;
     }
 
-    public function send(string $to, string $subject, string $html, string $text, string $template = ''): bool
+    /** Attachments need SMTP; the plain PHP mail() fallback sends text only. */
+    public function canAttach(): bool
+    {
+        return (string) $this->settings->get('smtp_host', '') !== '';
+    }
+
+    /** @param array<int, array{name:string, data:string, type:string}> $attachments */
+    public function send(string $to, string $subject, string $html, string $text, string $template = '', array $attachments = []): bool
     {
         $this->lastError = '';
         try {
-            $this->deliver($to, $subject, $this->frame($html), $text);
+            $this->deliver($to, $subject, $this->frame($html), $text, $attachments);
             $this->record($to, $subject, $template, 'sent', null);
             return true;
         } catch (\Throwable $e) {
@@ -52,7 +59,8 @@ final class Mailer
         }
     }
 
-    private function deliver(string $to, string $subject, string $html, string $text): void
+    /** @param array<int, array{name:string, data:string, type:string}> $attachments */
+    private function deliver(string $to, string $subject, string $html, string $text, array $attachments = []): void
     {
         $fromEmail = $this->settings->get('mail_from_email') ?: ($this->settings->get('support_email') ?: 'noreply@localhost');
         $fromName = $this->settings->get('mail_from_name') ?: ($this->settings->get('company_name') ?: 'ResellerBill');
@@ -91,6 +99,9 @@ final class Mailer
         $m->isHTML(true);
         $m->Body = $html;
         $m->AltBody = $text;
+        foreach ($attachments as $a) {
+            $m->addStringAttachment($a['data'], $a['name'], 'base64', $a['type']);
+        }
         $m->send();
     }
 

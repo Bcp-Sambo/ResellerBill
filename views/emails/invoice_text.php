@@ -15,9 +15,11 @@ Invoice <?= $inv['number'] ?> from <?= $company ?> was due on <?= Format::date($
 
 <?php foreach ($items as $it): ?>
 - <?= $it['description'] ?><?= (int) $it['qty'] > 1 ? ' x ' . (int) $it['qty'] : '' ?>: <?= Money::format((int) $it['qty'] * (int) $it['unit_kobo']) ?>
-
+<?php $term = ResellerBill\Services\Invoicing::termText($it['period_start'] ?? null, $it['period_end'] ?? null); if ($term !== ''): ?>  <?= $term ?>
+<?php endif; ?>
 <?php endforeach; ?>
-Total: <?= Money::format((int) $inv['total_kobo']) ?>
+<?php if (!empty($vat)): ?>Includes VAT (<?= rtrim(rtrim($vatRate, '0'), '.') ?>%): <?= Money::format($vat) ?>
+<?php endif; ?>Total: <?= Money::format((int) $inv['total_kobo']) ?>
 
 
 View invoice: <?= $link ?>

@@ -47,7 +47,28 @@ final class InvoiceMailer
                 'link' => rtrim($this->appUrl, '/') . '/portal/invoices/' . $invoiceId,
                 'kind' => $kind,
                 'suspendOn' => null,
+                'vatRate' => (string) $this->settings->get('vat_rate', ''),
+                'hasPdf' => false,
             ];
+            $data['vat'] = Invoicing::vatIncluded((int) $inv['total_kobo'], $data['vatRate']);
+            $attachments = [];
+            // The first email about an invoice, and the receipt, carry a PDF copy. Reminders only link to it.
+            if (in_array($kind, ['invoice', 'receipt'], true) && $this->mailer->canAttach()) {
+                try {
+                    $pdf = (new InvoicePdf())->render(
+                        $inv,
+                        $data['items'],
+                        Invoicing::brand($this->settings),
+                        ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email']],
+                        $data['bank'],
+                        $data['link']
+                    );
+                    $attachments[] = ['name' => preg_replace('/[^A-Za-z0-9_-]/', '', (string) $inv['number']) . '.pdf', 'data' => $pdf, 'type' => 'application/pdf'];
+                    $data['hasPdf'] = true;
+                } catch (\Throwable) {
+                    // No PDF is better than no email.
+                }
+            }
             if ($kind === 'overdue' && $inv['kind'] === 'renewal' && $inv['service_id'] !== null) {
                 $auto = $this->db->value('SELECT auto_suspend FROM services WHERE id = ?', [$inv['service_id']]);
                 $grace = (int) $this->settings->get('grace_days', '3');
@@ -69,7 +90,8 @@ final class InvoiceMailer
                 $subject,
                 $this->view->render("emails/$tpl", $data),
                 $this->view->render("emails/{$tpl}_text", $data),
-                $kind
+                $kind,
+                $attachments
             );
         } catch (\Throwable) {
             return false;
