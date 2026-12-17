@@ -137,4 +137,11 @@ final class WhmClientTest extends TestCase
     {
         $this->expectException(WhmException::class, fn() => $this->client(new FakeHttp(200, '<html>nope'))->listAccounts(), 'Invalid JSON');
     }
+
+    public function testFirewallChallengePageIsRecognisedNotCalledInvalidJson(): void
+    {
+        $page = '<!DOCTYPE html><html><head><title>One moment, please...</title></head><body>Please wait while your request is being verified...</body></html>';
+        $this->expectException(WhmException::class, fn() => $this->client(new FakeHttp(200, $page))->listAccounts(), 'security challenge');
+        $this->assertTrue(str_contains(\ResellerBill\Services\Installer::explainWhmError('Blocked by a security challenge page for listaccts'), 'whitelist'));
+    }
 }

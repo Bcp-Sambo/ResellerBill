@@ -42,12 +42,19 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
       <textarea class="field" id="f_invoice_terms" name="invoice_terms" rows="6"><?= e($v['invoice_terms'] ?? '') ?></textarea>
       <span class="hint">Printed at the bottom of every invoice and shown on a public page at /terms, linked from the order page.</span>
     </div>
-    <div class="fld"><label for="f_logo">Logo</label>
-      <?php if (!empty($logoFile)): ?><div style="margin:4px 0 8px"><img src="<?= e($base) ?>/uploads/<?= e($logoFile) ?>" alt="Current logo" style="max-height:56px;max-width:240px"> <label style="display:inline-flex;gap:6px;align-items:center;margin-left:12px;font-size:14px"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label></div><?php endif; ?>
-      <input class="field" id="f_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"<?= isset($errors['logo']) ? ' aria-invalid="true" aria-describedby="e_logo"' : '' ?>>
-      <span class="hint">PNG, JPG or WebP, under 500 KB, ideally a wide image about 40 px tall. Used on every page, invoices and emails.</span>
-      <?php if (isset($errors['logo'])): ?><span class="hint" id="e_logo" role="alert" style="color:var(--bad-fg)"><?= e($errors['logo']) ?></span><?php endif; ?>
-    </div>
+    <?php
+    $imageField = function (string $field, string $label, string $current, string $hint, string $accept) use ($base, $errors): void { ?>
+      <div class="fld"><label for="f_<?= e($field) ?>"><?= e($label) ?></label>
+        <?php if ($current !== ''): ?><div style="margin:4px 0 8px"><img src="<?= e($base) ?>/uploads/<?= e($current) ?>" alt="Current <?= e(strtolower($label)) ?>" style="max-height:56px;max-width:240px;background:<?= $field === 'logo_dark' ? '#171A33' : '#fff' ?>;padding:4px;border-radius:6px"> <label style="display:inline-flex;gap:6px;align-items:center;margin-left:12px;font-size:14px"><input type="checkbox" name="remove_<?= e($field) ?>" value="1"> Remove</label></div><?php endif; ?>
+        <input class="field" id="f_<?= e($field) ?>" name="<?= e($field) ?>" type="file" accept="<?= e($accept) ?>"<?= isset($errors[$field]) ? ' aria-invalid="true" aria-describedby="e_' . e($field) . '"' : '' ?>>
+        <span class="hint"><?= e($hint) ?></span>
+        <?php if (isset($errors[$field])): ?><span class="hint" id="e_<?= e($field) ?>" role="alert" style="color:var(--bad-fg)"><?= e($errors[$field]) ?></span><?php endif; ?>
+      </div>
+    <?php };
+    $imageField('logo', 'Logo', (string) ($logoFile ?? ''), 'PNG, JPG or WebP, under 500 KB. A wide image, about 400 × 100 px, with a transparent background. Used on every page, invoices and emails.', 'image/png,image/jpeg,image/webp');
+    $imageField('logo_dark', 'Dark-mode logo', (string) ($logoDarkFile ?? ''), 'Optional. A light-coloured version of your logo, shown instead of the normal one when a visitor uses dark mode. Same size and file rules.', 'image/png,image/jpeg,image/webp');
+    $imageField('favicon', 'Favicon', (string) ($faviconFile ?? ''), 'Optional. The small icon in the browser tab. A square image, 64 × 64 px or larger (up to 512), as PNG, ICO, JPG or WebP, under 500 KB.', 'image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,.ico');
+    ?>
     <p style="margin:0"><a class="lnk" href="<?= e($base) ?>/admin/emails">Preview every email customers receive</a></p>
     <div class="fld"><label for="f_timezone">Timezone</label>
       <select class="field" id="f_timezone" name="timezone">

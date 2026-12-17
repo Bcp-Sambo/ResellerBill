@@ -59,13 +59,15 @@ final class App
     {
         if ($this->view === null) {
             $this->view = new View($this->root . '/views');
-            $this->view->shareLazy('logoFile', function (): string {
-                try {
-                    return (new \ResellerBill\Services\Branding($this->settings(), $this->root))->file();
-                } catch (\Throwable) {
-                    return '';
-                }
-            });
+            foreach (['logoFile' => 'logo', 'logoDarkFile' => 'logo_dark', 'faviconFile' => 'favicon'] as $var => $slot) {
+                $this->view->shareLazy($var, function () use ($slot): string {
+                    try {
+                        return (new \ResellerBill\Services\Branding($this->settings(), $this->root))->file($slot);
+                    } catch (\Throwable) {
+                        return '';
+                    }
+                });
+            }
         }
         return $this->view;
     }

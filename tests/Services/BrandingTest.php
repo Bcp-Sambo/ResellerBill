@@ -64,4 +64,20 @@ final class BrandingTest extends DbTestCase
         $this->assertTrue($b->file() !== $first);
         $this->assertTrue(!is_file("$root/public/uploads/$first"));
     }
+
+    public function testDarkLogoAndFaviconAreSeparateSlotsWithTheirOwnRules(): void
+    {
+        [$b, $root] = $this->make();
+        $png = $this->tmp(base64_decode(self::PNG));
+        $this->assertSame('', $b->saveFromPath($png, filesize($png), 'logo'));
+        $this->assertSame('', $b->saveFromPath($png, filesize($png), 'logo_dark'));
+        $this->assertSame('', $b->saveFromPath($png, filesize($png), 'favicon'));
+        $this->assertTrue((bool) preg_match('/^logodark-[a-f0-9]{10}\.png$/', $b->file('logo_dark')));
+        $this->assertTrue((bool) preg_match('/^favicon-[a-f0-9]{10}\.png$/', $b->file('favicon')));
+        $b->remove('logo_dark');
+        $this->assertSame('', $b->file('logo_dark'));
+        $this->assertTrue($b->file('logo') !== '' && $b->file('favicon') !== '', 'removing one slot leaves the others');
+        $php = $this->tmp('<?php echo 1;');
+        $this->assertSame('The favicon must be a PNG, ICO, JPG or WebP image.', $b->saveFromPath($php, filesize($php), 'favicon'));
+    }
 }

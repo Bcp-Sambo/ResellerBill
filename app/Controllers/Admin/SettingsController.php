@@ -55,21 +55,23 @@ final class SettingsController extends BaseController
         }
         $s = $this->app->settings();
         $branding = new \ResellerBill\Services\Branding($s, $this->app->root);
-        $upload = $_FILES['logo'] ?? null;
-        if (is_array($upload) && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $err = '';
-            if (in_array($upload['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-                $err = 'The logo must be smaller than 500 KB.';
-            } elseif ($upload['error'] !== UPLOAD_ERR_OK || !is_uploaded_file((string) $upload['tmp_name'])) {
-                $err = 'The logo could not be uploaded. Please try again.';
-            } else {
-                $err = $branding->saveFromPath((string) $upload['tmp_name'], (int) $upload['size']);
+        foreach (['logo' => 'logo', 'logo_dark' => 'logo_dark', 'favicon' => 'favicon'] as $field => $slot) {
+            $what = $slot === 'favicon' ? 'favicon' : 'logo';
+            $upload = $_FILES[$field] ?? null;
+            if (is_array($upload) && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                if (in_array($upload['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                    $err = "The $what must be smaller than 500 KB.";
+                } elseif ($upload['error'] !== UPLOAD_ERR_OK || !is_uploaded_file((string) $upload['tmp_name'])) {
+                    $err = "The $what could not be uploaded. Please try again.";
+                } else {
+                    $err = $branding->saveFromPath((string) $upload['tmp_name'], (int) $upload['size'], $slot);
+                }
+                if ($err !== '') {
+                    return $this->show($r, $res['values'], [$field => $err], 422);
+                }
+            } elseif (!empty($r->post['remove_' . $field])) {
+                $branding->remove($slot);
             }
-            if ($err !== '') {
-                return $this->show($r, $res['values'], ['logo' => $err], 422);
-            }
-        } elseif (!empty($r->post['remove_logo'])) {
-            $branding->remove();
         }
         $changed = [];
         foreach ($res['values'] as $key => $val) {

@@ -85,6 +85,8 @@ final class Installer
                 'WHM rejected the username or API token. Check both.',
             str_contains($m, 'http 403') =>
                 'WHM refused access. The token may lack permissions or your server\'s IP is not allowed in WHM.',
+            str_contains($m, 'security challenge') =>
+                'The server\'s firewall (for example Imunify360) is showing a "verifying your request" page instead of answering. Your password and token may be fine. Ask your hosting company to whitelist the IP address this billing site connects from, for WHM on port 2087. If you are testing from your own computer, it is your home IP they must whitelist.',
             str_contains($m, 'invalid json') =>
                 'That address answered, but it is not a WHM server. Check the host name.',
             default => $message,

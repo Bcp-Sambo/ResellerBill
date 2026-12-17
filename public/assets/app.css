@@ -168,3 +168,8 @@ body.scrolled .topbar{max-width:1040px;padding:8px 12px 8px 20px;background:var(
   .card{box-shadow:none;border:0;background:#fff}
   .invoice-doc{color:#000}.invoice-doc .muted{color:#444}
 }
+
+/* Dark-mode logo: shown instead of the normal one when the theme is dark */
+.logo-dark{display:none}
+:root[data-theme=dark] .logo-light{display:none}:root[data-theme=dark] .logo-dark{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo-light{display:none}:root:not([data-theme=light]) .logo-dark{display:block}}

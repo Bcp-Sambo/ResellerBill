@@ -128,6 +128,10 @@ final class WhmClient
             throw new WhmException("WHM HTTP {$res['status']} for {$fn}");
         }
         $json = json_decode($res['body'], true);
+        if (!is_array($json) && preg_match('/<title>[^<]*(one moment|just a moment|verif|captcha|security check)/i', $res['body'])) {
+            // A firewall (such as Imunify360) answers with a "verifying your request" page instead of WHM.
+            throw new WhmException("Blocked by a security challenge page for {$fn}");
+        }
         if (!is_array($json)) {
             throw new WhmException("Invalid JSON from WHM for {$fn}");
         }

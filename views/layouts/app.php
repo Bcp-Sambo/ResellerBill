@@ -11,7 +11,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <meta name="robots" content="noindex">
 <title><?= e($title) ?> · <?= e($company ?? 'ResellerBill') ?></title>
 <link rel="preload" href="<?= e($base) ?>/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
+<?php if (!empty($faviconFile)): ?><link rel="icon" href="<?= e($base) ?>/uploads/<?= e($faviconFile) ?>"><?php else: ?><link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml"><?php endif; ?>
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
 <script src="<?= e($base) ?>/assets/theme.js"></script>
 <script src="<?= e($base) ?>/assets/nav-scroll.js" defer></script>
