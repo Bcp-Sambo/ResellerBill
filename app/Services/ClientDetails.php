@@ -38,6 +38,35 @@ final class ClientDetails
         return ['values' => $v, 'error' => $error];
     }
 
+    /**
+     * The admin's edit form. Unlike ordering, only name and email are required: older clients have no phone or address.
+     * @param array<string,mixed> $in
+     * @return array{values:array<string,string>, errors:array<string,string>}
+     */
+    public static function validateEdit(array $in): array
+    {
+        $v = [];
+        foreach (['name' => 150, 'email' => 190, 'company' => 150, 'phone' => 40, 'address' => 255, 'city' => 100, 'state' => 100, 'country' => 100] as $k => $max) {
+            $val = isset($in[$k]) && is_string($in[$k]) ? trim(preg_replace('/\s+/', ' ', $in[$k])) : '';
+            $v[$k] = mb_substr($val, 0, $max);
+        }
+        $v['email'] = strtolower($v['email']);
+        $err = [];
+        if ($v['name'] === '') {
+            $err['name'] = 'Enter the client\'s name.';
+        }
+        if (!filter_var($v['email'], FILTER_VALIDATE_EMAIL)) {
+            $err['email'] = 'Enter a valid email address.';
+        }
+        if ($v['phone'] !== '') {
+            $digits = preg_match_all('/\d/', $v['phone']);
+            if (!preg_match('/^\+?[\d\s().-]+$/', $v['phone']) || $digits < 7 || $digits > 15) {
+                $err['phone'] = 'Enter a valid phone number, or leave it empty.';
+            }
+        }
+        return ['values' => $v, 'errors' => $err];
+    }
+
     /** "12 Allen Avenue\nIkeja, Lagos\nNigeria" */
     public static function addressText(array $c): string
     {

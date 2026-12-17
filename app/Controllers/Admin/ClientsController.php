@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace ResellerBill\Controllers\Admin;
 
+use ResellerBill\Core\Flash;
 use ResellerBill\Core\Format;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
+use ResellerBill\Services\ClientDetails;
 use ResellerBill\Services\Invoicing;
 
 final class ClientsController extends BaseController
@@ -26,6 +28,47 @@ final class ClientsController extends BaseController
             $q === '' ? [] : [$like, $like, $like]
         );
         return $this->page($r, 'admin/clients', ['rows' => $rows, 'q' => $q], 'clients', 'Clients');
+    }
+
+    public function edit(Request $r, array $params, array $old = [], array $errors = [], int $status = 200): Response
+    {
+        if ($redirect = $this->guard($r)) {
+            return $redirect;
+        }
+        $c = $this->app->db()->one('SELECT * FROM clients WHERE id = ?', [(int) ($params['id'] ?? 0)]);
+        if ($c === null) {
+            return Response::html('Page not found', 404);
+        }
+        return $this->page($r, 'admin/client_edit', ['c' => $c, 'v' => $old + $c, 'errors' => $errors], 'clients', 'Edit ' . $c['name'], $status);
+    }
+
+    public function update(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $id = (int) ($params['id'] ?? 0);
+        $c = $db->one('SELECT id FROM clients WHERE id = ?', [$id]);
+        if ($c === null) {
+            return Response::html('Page not found', 404);
+        }
+        $res = ClientDetails::validateEdit($r->post);
+        $errors = $res['errors'];
+        if (!isset($errors['email']) && $db->value('SELECT COUNT(*) FROM clients WHERE email = ? AND id <> ?', [$res['values']['email'], $id]) > 0) {
+            $errors['email'] = 'Another client already uses this email address.';
+        }
+        if ($errors) {
+            return $this->edit($r, $params, $res['values'], $errors, 422);
+        }
+        $v = $res['values'];
+        $db->run(
+            'UPDATE clients SET name = ?, email = ?, company = ?, phone = ?, address = ?, city = ?, state = ?, country = ? WHERE id = ?',
+            [$v['name'], $v['email'], $v['company'], $v['phone'], $v['address'], $v['city'], $v['state'], $v['country'], $id]
+        );
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'client.update', (string) $id, $r->ip()); // no values in the log
+        Flash::set('ok', 'Client details saved.');
+        return Response::redirect($r->url('admin/clients/' . $id));
     }
 
     public function show(Request $r, array $params): Response

@@ -42,4 +42,15 @@ final class ClientDetailsTest extends DbTestCase
         ClientDetails::save($db, $id, ['phone' => '+234 999 999 9999', 'address' => 'New', 'city' => 'Abuja', 'state' => 'FCT', 'country' => 'Nigeria'], false); // the logged-in owner can
         $this->assertSame('Abuja', $db->value('SELECT city FROM clients WHERE id = ?', [$id]));
     }
+
+    public function testAdminEditNeedsOnlyNameAndEmailAndTidiesInput(): void
+    {
+        $r = ClientDetails::validateEdit(['name' => '  Ada  Okonkwo ', 'email' => ' ADA@Example.COM ']);
+        $this->assertSame([], $r['errors']);
+        $this->assertSame('Ada Okonkwo', $r['values']['name']);
+        $this->assertSame('ada@example.com', $r['values']['email']);
+        $this->assertSame('', $r['values']['phone']);
+        $bad = ClientDetails::validateEdit(['name' => '', 'email' => 'nope', 'phone' => 'abc']);
+        $this->assertSame(['name', 'email', 'phone'], array_keys($bad['errors']));
+    }
 }

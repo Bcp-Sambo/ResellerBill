@@ -50,6 +50,8 @@ return static function (Router $router, App $app): void {
     $router->get('/admin/emails/{key}', fn($r, $p) => (new EmailsController($app))->show($r, $p));
     $router->get('/admin/clients', fn($r) => (new ClientsController($app))->index($r));
     $router->get('/admin/clients/{id}', fn($r, $p) => (new ClientsController($app))->show($r, $p));
+    $router->get('/admin/clients/{id}/edit', fn($r, $p) => (new ClientsController($app))->edit($r, $p));
+    $router->post('/admin/clients/{id}', fn($r, $p) => (new ClientsController($app))->update($r, $p));
     $router->get('/admin/services', fn($r) => (new ServicesController($app))->index($r));
     $router->get('/admin/services/{id}', fn($r, $p) => (new ServicesController($app))->show($r, $p));
     $router->post('/admin/services/{id}/auto-suspend', fn($r, $p) => (new ServicesController($app))->setAutoSuspend($r, $p));
