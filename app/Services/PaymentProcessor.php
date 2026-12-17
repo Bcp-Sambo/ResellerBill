@@ -17,8 +17,9 @@ final class PaymentProcessor
     /**
      * @param callable(string):?Gateway $gateways returns the gateway object for a name, or null if not set up
      * @param callable(int):void|null $receipt sends the receipt email
+     * @param callable(int):void|null $afterRenewal called with the service id once a renewal is paid (restores a suspended service)
      */
-    public function __construct(private Db $db, private Invoicing $invoicing, private Provisioner $provisioner, private $gateways, private Audit $audit, private $receipt = null) {}
+    public function __construct(private Db $db, private Invoicing $invoicing, private Provisioner $provisioner, private $gateways, private Audit $audit, private $receipt = null, private $afterRenewal = null) {}
 
     /** Starts a hosted checkout for an unpaid invoice and returns the provider URL. @throws GatewayException|\InvalidArgumentException */
     public function startCheckout(string $gatewayName, int $invoiceId, string $callbackUrl): string
@@ -115,6 +116,14 @@ final class PaymentProcessor
                 ($this->receipt)($invoiceId);
             } catch (\Throwable) {
                 // a failed email must never undo a payment
+            }
+        }
+        $renewalService = $this->db->value("SELECT service_id FROM invoices WHERE id = ? AND kind = 'renewal'", [$invoiceId]);
+        if ($renewalService !== null && $renewalService !== false && $this->afterRenewal) {
+            try {
+                ($this->afterRenewal)((int) $renewalService);
+            } catch (\Throwable) {
+                // the scheduler's restore job will try again
             }
         }
         $orderId = $this->db->value("SELECT order_id FROM invoices WHERE id = ? AND kind = 'order'", [$invoiceId]);

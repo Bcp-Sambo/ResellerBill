@@ -22,6 +22,17 @@
   <?php endforeach; ?>
 </section>
 <?php endif; ?>
+<section class="card section" aria-label="Out of sync with WHM">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0">WHM check</h2>
+    <form method="post" action="<?= e($base) ?>/admin/drift/run"><?= $csrf->field() ?><button class="btn2">Check now</button></form></div>
+  <p class="sub" style="margin-top:6px"><?= $drift['checked_at'] ? 'Last checked ' . e(\ResellerBill\Core\Format::date($drift['checked_at'])) . '. ' : 'Not checked yet; it runs about once a night. ' ?>Suspended services: <?= (int) $suspendedCount ?>.</p>
+  <?php if ($drift['items']): ?>
+    <p class="alert warn" style="margin:12px 0">These services do not match WHM. Nothing was changed automatically. Open each one to decide.</p>
+    <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+    <?php foreach ($drift['items'] as $i): ?><li><a class="lnk" href="<?= e($base) ?>/admin/services/<?= (int) $i['service_id'] ?>"><?= e($i['domain']) ?></a>: <?= e($i['text']) ?></li><?php endforeach; ?>
+    </ul>
+  <?php elseif ($drift['checked_at']): ?><p style="margin:0">Everything matches WHM.</p><?php endif; ?>
+</section>
 <section class="card section" aria-label="Getting started">
   <h2>Getting started</h2>
   <p class="sub">Orders, invoices and the numbers on this page arrive in the next milestones. For now, finish your setup:</p>

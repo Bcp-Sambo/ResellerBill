@@ -61,7 +61,7 @@ $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" view
           <form method="post" action="<?= e($base) ?>/portal/services/<?= (int) $s['id'] ?>/cpanel"><?= $csrf->field() ?>
             <button class="btn" style="height:40px;font-size:14px;padding:0 16px"><?= $icon('<path d="M15 7a4 4 0 1 1-3 6.7L4 21v-3l2-2 2 1 1-2"/>') ?> Open cPanel</button></form>
         <?php elseif ($s['status'] === 'suspended'): ?>
-          <span class="muted">This service is suspended. Please contact support to restore it.</span>
+          <span class="muted"><?= ($s['suspend_reason'] ?? '') === 'manual' ? 'This service is suspended. Please contact support.' : 'Suspended for an unpaid invoice.' ?> <?php if (($s['suspend_reason'] ?? '') !== 'manual'): ?><a class="lnk" href="<?= e($base) ?>/portal/invoices">Pay it</a> and it switches back on by itself.<?php endif; ?></span>
         <?php endif; ?>
       </div>
     </article>

@@ -11,6 +11,7 @@ use ResellerBill\Controllers\WebhookController;
 use ResellerBill\Controllers\Portal\OrderController;
 use ResellerBill\Controllers\Portal\PayController;
 use ResellerBill\Controllers\Admin\SchedulerController;
+use ResellerBill\Controllers\Admin\ServicesController;
 use ResellerBill\Controllers\Admin\SettingsController;
 use ResellerBill\Controllers\Portal\AuthController as PortalAuth;
 use ResellerBill\Controllers\Portal\DashboardController as PortalDashboard;
@@ -41,6 +42,12 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/invoices/{id}/send', fn($r, $p) => (new InvoicesController($app))->send($r, $p));
     $router->post('/admin/orders/{id}/retry', fn($r, $p) => (new OrdersController($app))->retry($r, $p));
     $router->post('/admin/settings/test-paystack', fn($r) => (new SettingsController($app))->testPaystack($r));
+    $router->get('/admin/services', fn($r) => (new ServicesController($app))->index($r));
+    $router->get('/admin/services/{id}', fn($r, $p) => (new ServicesController($app))->show($r, $p));
+    $router->post('/admin/services/{id}/auto-suspend', fn($r, $p) => (new ServicesController($app))->setAutoSuspend($r, $p));
+    $router->post('/admin/services/{id}/suspend', fn($r, $p) => (new ServicesController($app))->suspend($r, $p));
+    $router->post('/admin/services/{id}/unsuspend', fn($r, $p) => (new ServicesController($app))->unsuspend($r, $p));
+    $router->post('/admin/drift/run', fn($r) => (new ServicesController($app))->driftNow($r));
     $router->post('/admin/scheduler/run', fn($r) => (new SchedulerController($app))->runNow($r));
     // Customer portal
     $router->get('/login', fn($r) => (new PortalAuth($app))->showLogin($r));

@@ -11,7 +11,11 @@ use ResellerBill\Models\Settings;
 use ResellerBill\Services\Audit;
 use ResellerBill\Services\InvoiceMailer;
 use ResellerBill\Services\Invoicing;
+use ResellerBill\Services\Dunning;
+use ResellerBill\Services\DriftCheck;
 use ResellerBill\Services\Mailer;
+use ResellerBill\Services\ServiceLifecycle;
+use ResellerBill\Services\ServiceMailer;
 use ResellerBill\Services\OrderMailer;
 use ResellerBill\Services\Orders;
 use ResellerBill\Services\PaymentProcessor;
@@ -96,6 +100,13 @@ final class App
         return null;
     }
 
+    /** @return int[] */
+    private function reminderSteps(): array
+    {
+        $raw = (string) $this->settings()->get('reminder_days', '7,3,1');
+        return array_values(array_filter(array_map('intval', explode(',', $raw)), fn(int $d) => $d > 0));
+    }
+
     private function timezone(): string
     {
         return (string) $this->settings()->get('timezone', 'Africa/Lagos');
@@ -117,10 +128,21 @@ final class App
         return new Orders($this->db(), $this->invoicing(), $this->timezone());
     }
 
+    public function lifecycle(): ServiceLifecycle
+    {
+        $m = new ServiceMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''));
+        return new ServiceLifecycle($this->db(), fn() => $this->whm(), $this->audit(), fn(string $e, int $sid, ?int $iid) => $m->notify($e, $sid, $iid));
+    }
+
+    public function drift(): DriftCheck
+    {
+        return new DriftCheck($this->db(), $this->settings(), fn() => $this->whm());
+    }
+
     public function payments(): PaymentProcessor
     {
         $mailer = $this->invoiceMailer();
-        return new PaymentProcessor($this->db(), $this->invoicing(), $this->provisioner(), fn(string $n) => $this->gateway($n), $this->audit(), fn(int $id) => $mailer->sendReceipt($id));
+        return new PaymentProcessor($this->db(), $this->invoicing(), $this->provisioner(), fn(string $n) => $this->gateway($n), $this->audit(), fn(int $id) => $mailer->sendReceipt($id), fn(int $serviceId) => $this->lifecycle()->restorePaid(Format::today($this->timezone()), $serviceId));
     }
 
     /** The scheduler with every job registered. Later milestones add their jobs here. */
@@ -128,9 +150,16 @@ final class App
     {
         $mailer = $this->invoiceMailer();
         $renewals = new RenewalInvoices($this->db(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id));
+        $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true));
+        $today = fn(): string => Format::today($this->timezone());
         $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
         return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [
             'renewal_invoices' => fn() => $renewals->run(\ResellerBill\Core\Format::today($tz())),
+            'reminders' => fn() => $dunning->reminders($today(), $this->reminderSteps()),
+            'overdue' => fn() => $dunning->markOverdue($today()),
+            'suspend' => fn() => $this->lifecycle()->suspendOverdue($today(), (int) $this->settings()->get('grace_days', '3')),
+            'restore' => fn() => $this->lifecycle()->restorePaid($today()),
+            'drift_check' => fn() => $this->drift()->runIfDue(),
             'provision_retries' => fn() => 'orders retried: ' . $this->provisioner()->runDue(),
         ]);
     }
