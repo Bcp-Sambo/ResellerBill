@@ -20,7 +20,7 @@ $vatOn = $vat > 0;
     <div class="inv-title"><div class="inv-word"><?= $paid ? 'RECEIPT' : ($vatOn ? 'TAX INVOICE' : 'INVOICE') ?></div><div class="inv-num"><?= e($inv['number']) ?></div><span class="chip <?= e($d['tone']) ?>"><?= e($d['label']) ?></span></div>
   </div>
   <div class="grid2" style="margin-bottom:18px">
-    <div><div class="muted">Billed to</div><div style="font-weight:500"><?= e($billTo['name']) ?></div><div class="muted"><?= e($billTo['email']) ?></div></div>
+    <div><div class="muted">Billed to</div><div style="font-weight:500"><?= e($billTo['name']) ?></div><div class="muted"><?= e($billTo['email']) ?></div><?php if (!empty($billTo['phone'])): ?><div class="muted"><?= e($billTo['phone']) ?></div><?php endif; ?><?php if (!empty($billTo['address'])): ?><div class="muted" style="white-space:pre-line"><?= e($billTo['address']) ?></div><?php endif; ?></div>
     <div><div class="muted">Issued</div><div><?= $inv['issued_at'] ? e(Format::date($inv['issued_at'])) : '-' ?></div></div>
     <div><div class="muted"><?= $paid ? 'Paid on' : 'Due' ?></div><div><?= e(Format::date($paid ? $inv['paid_at'] : $inv['due_date'])) ?></div></div>
     <?php if (!empty($inv['domain'])): ?><div><div class="muted">Service</div><div><?= e($inv['domain']) ?></div></div><?php endif; ?>

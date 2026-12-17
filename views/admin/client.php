@@ -6,7 +6,7 @@ use ResellerBill\Core\Money;
 /** @var array $c  @var array $services  @var array $invoices  @var array $orders */
 $tone = ['active' => 'ok', 'suspended' => 'bad', 'pending' => 'info', 'provisioning_failed' => 'bad', 'cancelled' => 'neutral'];
 ?>
-<div class="page-head"><div><h1><?= e($c['name']) ?></h1><p><?= e($c['email']) ?><?= $c['phone'] !== '' ? ' · ' . e($c['phone']) : '' ?><?= $c['company'] !== '' ? ' · ' . e($c['company']) : '' ?></p></div>
+<div class="page-head"><div><h1><?= e($c['name']) ?></h1><p><?= e($c['email']) ?><?= $c['phone'] !== '' ? ' · ' . e($c['phone']) : '' ?><?= $c['company'] !== '' ? ' · ' . e($c['company']) : '' ?></p><?php $addr = ResellerBill\Services\ClientDetails::addressText($c); if ($addr !== ''): ?><p style="white-space:pre-line"><?= e($addr) ?></p><?php endif; ?></div>
   <div class="row" style="margin:0"><span class="chip <?= $c['status'] === 'active' ? 'ok' : 'neutral' ?>"><?= e(ucfirst($c['status'])) ?></span><a class="btn2" href="<?= e($base) ?>/admin/clients">All clients</a></div></div>
 
 <section class="card section" aria-label="Services"><h2>Services</h2>

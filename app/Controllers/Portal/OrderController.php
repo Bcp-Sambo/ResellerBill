@@ -8,6 +8,7 @@ use ResellerBill\Core\Flash;
 use ResellerBill\Core\RateLimiter;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
+use ResellerBill\Services\ClientDetails;
 use ResellerBill\Services\Orders;
 
 final class OrderController extends BaseController
@@ -43,7 +44,7 @@ final class OrderController extends BaseController
             'methods' => $this->methods(),
             'hasTerms' => trim((string) $this->app->settings()->get('invoice_terms', '')) !== '',
             'vatRate' => (string) $this->app->settings()->get('vat_rate', ''),
-            'old' => $old + ['cycle' => $cycle],
+            'old' => $old + ($client ? ($this->app->db()->one('SELECT phone, address, city, state, country FROM clients WHERE id = ?', [$client['id']]) ?? []) : []) + ['cycle' => $cycle, 'country' => 'Nigeria'],
             'error' => $error,
             'loggedIn' => $client !== null,
             'recent' => $recent,
@@ -56,7 +57,8 @@ final class OrderController extends BaseController
             Flash::set('bad', 'Your session expired. Please try again.');
             return Response::redirect($r->url('order'));
         }
-        $old = ['package_id' => $r->input('package_id'), 'cycle' => $r->input('cycle'), 'domain' => $r->input('domain'), 'notes' => $r->input('notes'), 'method' => $r->input('method'), 'name' => $r->input('name'), 'email' => $r->input('email')];
+        $old = ['package_id' => $r->input('package_id'), 'cycle' => $r->input('cycle'), 'domain' => $r->input('domain'), 'notes' => $r->input('notes'), 'method' => $r->input('method'), 'name' => $r->input('name'), 'email' => $r->input('email'),
+            'phone' => $r->input('phone'), 'address' => $r->input('address'), 'city' => $r->input('city'), 'state' => $r->input('state'), 'country' => $r->input('country'), 'accept_terms' => $r->input('accept_terms')];
         $db = $this->app->db();
         $limiter = new RateLimiter($db);
         if ($limiter->tooMany('order:' . $r->ip(), 12, 3600)) {
@@ -67,6 +69,10 @@ final class OrderController extends BaseController
         $methods = $this->methods();
         if (!isset($methods[$old['method']])) {
             return $this->index($r, $old, 'Choose how you want to pay.', 422);
+        }
+        $details = ClientDetails::validate($old, trim((string) $this->app->settings()->get('invoice_terms', '')) !== '');
+        if ($details['error'] !== '') {
+            return $this->index($r, $old, $details['error'], 422);
         }
         $client = $this->client();
         if ($client === null) {
@@ -80,18 +86,24 @@ final class OrderController extends BaseController
             $row = $db->one('SELECT id, status FROM clients WHERE email = ?', [$email]);
             if ($row === null) {
                 $clientId = $db->insert('INSERT INTO clients (email, name) VALUES (?, ?)', [$email, $old['name']]);
+                ClientDetails::save($db, $clientId, $details['values'], false);
             } elseif ($row['status'] !== 'active') {
                 return $this->index($r, $old, 'We could not take this order. Please contact support.', 422);
             } else {
                 $clientId = (int) $row['id'];
+                ClientDetails::save($db, $clientId, $details['values'], true); // fills blanks only
             }
         } else {
             $clientId = (int) $client['id'];
+            ClientDetails::save($db, $clientId, $details['values'], false);
         }
         try {
             $made = $this->app->orders()->create($clientId, (int) $old['package_id'], $old['domain'], $old['cycle'], $old['notes']);
         } catch (\InvalidArgumentException $e) {
             return $this->index($r, $old, $e->getMessage(), 422);
+        }
+        if (trim((string) $this->app->settings()->get('invoice_terms', '')) !== '') {
+            $db->run('UPDATE orders SET terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?', [$made['order_id']]);
         }
         $_SESSION['order_ids'] = array_slice(array_merge($_SESSION['order_ids'] ?? [], [$made['order_id']]), -20);
         $statusUrl = $r->url('order/status/' . $made['order_id']);

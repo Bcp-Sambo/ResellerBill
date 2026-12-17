@@ -51,7 +51,7 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
     </fieldset>
 
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px">
-      <h2 style="font-size:20px;font-weight:600">Domain for this service</h2>
+      <h2 style="font-size:20px;font-weight:600">Your details</h2>
       <?php if (!$loggedIn): ?>
         <div class="grid2">
           <div class="fld" style="margin:0"><label for="on">Your name</label><input id="on" name="name" class="field" autocomplete="name" value="<?= e($old['name'] ?? '') ?>" required></div>
@@ -59,6 +59,17 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
         </div>
         <p class="muted" style="margin:0">We email your receipt and login details here. Already a customer? <a class="lnk" href="<?= e($base) ?>/login">Log in first</a>.</p>
       <?php endif; ?>
+      <div class="grid2">
+        <div class="fld" style="margin:0"><label for="op">Phone number</label><input id="op" name="phone" type="tel" class="field" autocomplete="tel" placeholder="+234 801 234 5678" value="<?= e($old['phone'] ?? '') ?>" required></div>
+        <div class="fld" style="margin:0"><label for="oa">Street address</label><input id="oa" name="address" class="field" autocomplete="street-address" maxlength="255" value="<?= e($old['address'] ?? '') ?>" required></div>
+        <div class="fld" style="margin:0"><label for="oc">City</label><input id="oc" name="city" class="field" autocomplete="address-level2" maxlength="100" value="<?= e($old['city'] ?? '') ?>" required></div>
+        <div class="fld" style="margin:0"><label for="os">State / region</label><input id="os" name="state" class="field" autocomplete="address-level1" maxlength="100" value="<?= e($old['state'] ?? '') ?>" required></div>
+        <div class="fld" style="margin:0"><label for="oy">Country</label><input id="oy" name="country" class="field" autocomplete="country-name" maxlength="100" value="<?= e($old['country'] ?? 'Nigeria') ?>" required></div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px">
+      <h2 style="font-size:20px;font-weight:600">Domain for this service</h2>
       <div class="fld" style="margin:0"><label for="dm">Domain name</label><input id="dm" name="domain" class="field" placeholder="yourbusiness.com" value="<?= e($old['domain'] ?? '') ?>" autocapitalize="none" required>
         <span class="hint">You must already own this domain. Point its nameservers to us once your hosting is ready.</span></div>
       <div class="fld" style="margin:0"><label for="nt">Notes (optional)</label><input id="nt" name="notes" class="field" maxlength="500" placeholder="Anything we should know, e.g. migrate my WordPress site" value="<?= e($old['notes'] ?? '') ?>"></div>
@@ -72,7 +83,7 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
     <div style="height:1px;background:var(--line2)"></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--muted)">Total</span><span style="font-size:30px;font-weight:600" data-sum-total>-</span></div>
     <?php if (!empty($vatRate) && (float) $vatRate > 0): ?><p class="muted" style="margin:0;font-size:13px">Prices include VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%).</p><?php endif; ?>
-    <?php if (!empty($hasTerms)): ?><p class="muted" style="margin:0;font-size:13px">By ordering you agree to our <a class="lnk" href="<?= e($base) ?>/terms" target="_blank" rel="noopener">terms and conditions</a>.</p><?php endif; ?>
+    <?php if (!empty($hasTerms)): ?><label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4"><input type="checkbox" name="accept_terms" value="1" required<?= ($old['accept_terms'] ?? '') === '1' ? ' checked' : '' ?> style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span>I have read and accept the <a class="lnk" href="<?= e($base) ?>/terms" target="_blank" rel="noopener">terms and conditions</a>.</span></label><?php endif; ?>
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:15px">
       <legend style="font-size:14px;color:var(--muted);margin-bottom:8px">Pay with</legend>
       <?php foreach ($methods as $key => $label): ?>

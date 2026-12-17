@@ -27,6 +27,13 @@ final class InvoicesController extends BaseController
     }
 
     /** Doubles as the receipt once the invoice is paid. */
+    /** @return array{phone:string,address:string} */
+    private function contact(): array
+    {
+        $c = $this->app->db()->one('SELECT phone, address, city, state, country FROM clients WHERE id = ?', [(int) $this->client()['id']]) ?? [];
+        return ['phone' => (string) ($c['phone'] ?? ''), 'address' => \ResellerBill\Services\ClientDetails::addressText($c)];
+    }
+
     public function show(Request $r, array $params): Response
     {
         if ($redirect = $this->guard($r)) {
@@ -43,7 +50,7 @@ final class InvoicesController extends BaseController
             'canPay' => $this->app->gateway('paystack') !== null,
             'companyName' => (string) $this->app->settings()->get('company_name', ''),
             'scripts' => ['print.js'],
-            'billTo' => ['name' => (string) $this->client()['name'], 'email' => (string) $this->client()['email']],
+            'billTo' => ['name' => (string) $this->client()['name'], 'email' => (string) $this->client()['email']] + $this->contact(),
             'brand' => \ResellerBill\Services\Invoicing::brand($this->app->settings()),
         ], 'invoices', $found['invoice']['number']);
     }

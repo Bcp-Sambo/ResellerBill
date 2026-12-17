@@ -105,7 +105,7 @@ final class InvoicesController extends BaseController
         }
         $db = $this->app->db();
         $inv = $db->one(
-            'SELECT i.*, c.name AS client_name, c.email AS client_email, s.domain FROM invoices i JOIN clients c ON c.id = i.client_id LEFT JOIN services s ON s.id = i.service_id WHERE i.id = ?',
+            'SELECT i.*, c.name AS client_name, c.email AS client_email, c.phone AS client_phone, c.address AS client_address, c.city AS client_city, c.state AS client_state, c.country AS client_country, s.domain FROM invoices i JOIN clients c ON c.id = i.client_id LEFT JOIN services s ON s.id = i.service_id WHERE i.id = ?',
             [(int) ($params['id'] ?? 0)]
         );
         if ($inv === null) {
@@ -118,7 +118,7 @@ final class InvoicesController extends BaseController
             'd' => Invoicing::describe($inv, $this->today()),
             'scripts' => ['print.js'],
             'bank' => (string) $this->app->settings()->get('bank_details', ''),
-            'billTo' => ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email']],
+            'billTo' => ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email'], 'phone' => (string) $inv['client_phone'], 'address' => \ResellerBill\Services\ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']])],
             'brand' => Invoicing::brand($this->app->settings()),
         ], 'invoices', $inv['number']);
     }

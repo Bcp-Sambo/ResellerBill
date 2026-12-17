@@ -35,7 +35,7 @@ final class InvoicePdf
      * @param array<string,mixed> $inv   invoice row (number, status, issued_at, due_date, paid_at, total_kobo, domain)
      * @param array<int,array<string,mixed>> $items
      * @param array<string,string> $brand from Invoicing::brand()
-     * @param array{name:string,email:string} $billTo
+     * @param array{name:string,email:string,phone?:string,address?:string} $billTo
      */
     public function render(array $inv, array $items, array $brand, array $billTo, string $bank, string $payLink): string
     {
@@ -76,10 +76,19 @@ final class InvoicePdf
         $this->text(330, $by, 'Billed to', 'R', 10, [0.35, 0.39, 0.47]);
         $this->text(330, $by - 15, $billTo['name'], 'B', 11);
         $this->text(330, $by - 29, $billTo['email'], 'R', 10);
+        $billLines = array_merge(
+            ($billTo['phone'] ?? '') !== '' ? [$billTo['phone']] : [],
+            array_slice(self::wrap((string) ($billTo['address'] ?? ''), 'R', 10, 205), 0, 5)
+        );
+        $by2 = $by - 29;
+        foreach ($billLines as $l) {
+            $by2 -= 13;
+            $this->text(330, $by2, $l, 'R', 10, [0.35, 0.39, 0.47]);
+        }
         $this->textRight($right, $by, 'Issued', 'R', 10, [0.35, 0.39, 0.47]);
         $this->textRight($right, $by - 15, $inv['issued_at'] ? Format::date((string) $inv['issued_at']) : '-', 'R', 11);
 
-        $this->y = min($this->y, $by - 29) - 30;
+        $this->y = min($this->y, $by2) - 30;
         $headline = $paid
             ? self::money($total) . ' paid on ' . Format::date((string) $inv['paid_at'])
             : self::money($total) . ' due ' . Format::date((string) $inv['due_date']);

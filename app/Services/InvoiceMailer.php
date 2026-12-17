@@ -33,7 +33,7 @@ final class InvoiceMailer
     {
         try {
             $inv = $this->db->one(
-                'SELECT i.*, c.email AS client_email, c.name AS client_name FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.id = ?',
+                'SELECT i.*, c.email AS client_email, c.name AS client_name, c.phone AS client_phone, c.address AS client_address, c.city AS client_city, c.state AS client_state, c.country AS client_country FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.id = ?',
                 [$invoiceId]
             );
             if ($inv === null) {
@@ -59,7 +59,7 @@ final class InvoiceMailer
                         $inv,
                         $data['items'],
                         Invoicing::brand($this->settings),
-                        ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email']],
+                        ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email'], 'phone' => (string) $inv['client_phone'], 'address' => ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']])],
                         $data['bank'],
                         $data['link']
                     );
