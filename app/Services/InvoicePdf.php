@@ -27,6 +27,8 @@ final class InvoicePdf
     private const MARGIN = 48.0;
 
     private string $ops = '';
+    /** @var array{data:string,w:int,h:int}|null */
+    private ?array $image = null;
     /** @var array<int, string> annotation objects for clickable links */
     private array $links = [];
     private float $y = 0;
@@ -37,9 +39,10 @@ final class InvoicePdf
      * @param array<string,string> $brand from Invoicing::brand()
      * @param array{name:string,email:string,phone?:string,address?:string} $billTo
      */
-    public function render(array $inv, array $items, array $brand, array $billTo, string $bank, string $payLink): string
+    public function render(array $inv, array $items, array $brand, array $billTo, string $bank, string $payLink, string $logoPath = ''): string
     {
         $this->ops = '';
+        $this->image = self::loadLogo($logoPath);
         $this->links = [];
         $paid = $inv['status'] === 'paid';
         $total = (int) $inv['total_kobo'];
@@ -49,12 +52,24 @@ final class InvoicePdf
 
         $this->rect(0, self::H - 8, self::W, 8, [0.2, 0.27, 0.87]); // accent bar
         $this->y = self::H - 56;
-        $this->text($m, $this->y, $brand['name'], 'B', 18);
+        if ($this->image !== null) {
+            // The logo stands in for the company name, like on the invoice page and in emails. Fits a 170 x 46 pt box.
+            $scale = min(170 / $this->image['w'], 46 / $this->image['h']);
+            $dw = $this->image['w'] * $scale;
+            $dh = $this->image['h'] * $scale;
+            $this->ops .= sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /Im1 Do Q\n", $dw, $dh, $m, self::H - 28 - $dh);
+            $logoBottom = self::H - 28 - $dh;
+        } else {
+            $this->text($m, $this->y, $brand['name'], 'B', 18);
+        }
         $word = $paid ? 'RECEIPT' : ($vat > 0 ? 'TAX INVOICE' : 'INVOICE');
         $this->textRight($right, $this->y, $word, 'B', 20);
         $this->y -= 18;
         $this->textRight($right, $this->y, '#' . $inv['number'], 'R', 12, [0.35, 0.39, 0.47]);
 
+        if (isset($logoBottom)) {
+            $this->y = min($this->y, $logoBottom - 4);
+        }
         $left = [];
         foreach (self::wrap((string) ($brand['address'] ?? ''), 'R', 10, 240) as $l) {
             $left[] = $l;
@@ -271,6 +286,37 @@ final class InvoicePdf
         }
     }
 
+    /**
+     * Reads the logo and returns it as a JPEG (flattened on white) the PDF can embed, or null to fall back to the company name.
+     * PDFs cannot embed PNG or WebP directly without decoding them, so GD does that; without GD there is no logo.
+     * @return array{data:string,w:int,h:int}|null
+     */
+    private static function loadLogo(string $path): ?array
+    {
+        if ($path === '' || !is_file($path) || !function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+            return null;
+        }
+        $src = @imagecreatefromstring((string) file_get_contents($path));
+        if ($src === false) {
+            return null;
+        }
+        $w = imagesx($src);
+        $h = imagesy($src);
+        if ($w < 1 || $h < 1) {
+            return null;
+        }
+        $k = min(1.0, 600 / $w, 160 / $h); // plenty for a 170 x 46 pt box, keeps the PDF small
+        $tw = max(1, (int) round($w * $k));
+        $th = max(1, (int) round($h * $k));
+        $dst = imagecreatetruecolor($tw, $th);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $tw, $th, $w, $h);
+        ob_start();
+        imagejpeg($dst, null, 90);
+        $data = (string) ob_get_clean();
+        return $data === '' ? null : ['data' => $data, 'w' => $tw, 'h' => $th];
+    }
+
     private function build(): string
     {
         $objs = [];
@@ -280,9 +326,15 @@ final class InvoicePdf
             $objs[++$n] = $a;
             $annotRefs[] = "$n 0 R";
         }
+        $xobject = '';
+        if ($this->image !== null) {
+            $imgId = ++$n;
+            $objs[$imgId] = sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n", $this->image['w'], $this->image['h'], strlen($this->image['data'])) . $this->image['data'] . "\nendstream";
+            $xobject = " /XObject << /Im1 $imgId 0 R >>";
+        }
         $objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
         $objs[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
-        $objs[3] = sprintf('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R%s >>', self::W, self::H, $annotRefs ? ' /Annots [' . implode(' ', $annotRefs) . ']' : '');
+        $objs[3] = sprintf('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >>' . $xobject . ' >> /Contents 7 0 R%s >>', self::W, self::H, $annotRefs ? ' /Annots [' . implode(' ', $annotRefs) . ']' : '');
         $objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
         $objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
         $objs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';

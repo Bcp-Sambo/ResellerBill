@@ -29,6 +29,13 @@ final class Branding
         return $f !== '' && is_file($this->dir() . '/' . $f) ? $f : '';
     }
 
+    /** Full path of the stored image for a slot, or '' when none is set. */
+    public function path(string $slot = 'logo'): string
+    {
+        $f = $this->file($slot);
+        return $f === '' ? '' : $this->dir() . '/' . $f;
+    }
+
     /** @return string an error in plain words, or '' when the image was saved */
     public function saveFromPath(string $tmpPath, int $size, string $slot = 'logo'): string
     {

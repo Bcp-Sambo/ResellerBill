@@ -62,7 +62,8 @@ final class InvoiceMailer
                         Invoicing::brand($this->settings),
                         ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email'], 'phone' => (string) $inv['client_phone'], 'address' => ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']])],
                         $data['bank'],
-                        $data['link']
+                        $data['link'],
+                        (new Branding($this->settings, dirname(__DIR__, 2)))->path('logo')
                     );
                     $attachments[] = ['name' => preg_replace('/[^A-Za-z0-9_-]/', '', (string) $inv['number']) . '.pdf', 'data' => $pdf, 'type' => 'application/pdf'];
                     $data['hasPdf'] = true;

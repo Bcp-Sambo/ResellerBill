@@ -37,14 +37,12 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
         <label class="card pkg" data-name="<?= e($p['name']) ?>" data-m="<?= $m ?>" data-y="<?= $y ?>" data-mt="<?= e($m > 0 ? Money::format($m) : '') ?>" data-yt="<?= e($y > 0 ? Money::format($y) : '') ?>"
           style="padding:20px;display:flex;flex-direction:column;gap:12px;cursor:pointer;border:2px solid <?= $on ? 'var(--primary)' : 'var(--line)' ?>">
           <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span style="font-size:20px;font-weight:600"><?= e($p['name']) ?></span>
-            <input type="radio" name="package_id" value="<?= (int) $p['id'] ?>"<?= $on ? ' checked' : '' ?> required style="<?= $radio ?>">
+            <span style="font-size:20px;font-weight:600;min-width:0;overflow-wrap:anywhere"><?= e($p['name']) ?></span>
+            <input type="radio" name="package_id" value="<?= (int) $p['id'] ?>"<?= $on ? ' checked' : '' ?> required style="<?= $radio ?>;flex:none">
           </span>
           <span style="font-size:30px;font-weight:600"><span data-price></span><span data-unit style="font-size:14px;font-weight:400;color:var(--muted)"></span></span>
           <span style="font-size:14px;color:var(--text2);line-height:1.7">
-            <?= $p['disk_mb'] ? e(Format::size((int) $p['disk_mb'])) . ' disk' : 'Unlimited disk' ?><br>
-            <?= $p['email_accounts'] ? (int) $p['email_accounts'] . ' email accounts' : 'Unlimited email accounts' ?><br>
-            <?= $p['domains'] ? (int) $p['domains'] . ' domains' : 'Unlimited domains' ?>
+            <?= implode('<br>', array_map('e', \ResellerBill\Services\PackageDetails::lines($p))) ?>
           </span>
         </label>
       <?php endforeach; ?>

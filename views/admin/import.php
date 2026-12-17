@@ -49,7 +49,7 @@ $tab = fn(string $key, string $label): string =>
     </tbody>
   </table></div>
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-    <span class="muted">Yearly fills in as 12 × the monthly price. Type your own yearly price to give a discount. Unpriced packages stay hidden from customers.</span>
+    <span class="muted"><a class="lnk" href="<?= e($base) ?>/admin/packages">Edit names and what each package includes</a>. Yearly fills in as 12 × the monthly price. Type your own yearly price to give a discount. Unpriced packages stay hidden from customers.</span>
     <button class="btn">Import selected packages and continue</button>
   </div>
   <?php endif; ?>

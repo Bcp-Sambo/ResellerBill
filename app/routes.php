@@ -8,6 +8,7 @@ use ResellerBill\Controllers\Portal\TermsController;
 use ResellerBill\Controllers\Admin\EmailsController;
 use ResellerBill\Controllers\Admin\DashboardController;
 use ResellerBill\Controllers\Admin\ImportController;
+use ResellerBill\Controllers\Admin\PackagesController;
 use ResellerBill\Controllers\Admin\InvoicesController;
 use ResellerBill\Controllers\Admin\OrdersController;
 use ResellerBill\Controllers\WebhookController;
@@ -33,6 +34,9 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/settings', fn($r) => (new SettingsController($app))->save($r));
     $router->post('/admin/settings/test-email', fn($r) => (new SettingsController($app))->testEmail($r));
     $router->post('/admin/settings/test-whm', fn($r) => (new SettingsController($app))->testWhm($r));
+    $router->get('/admin/packages', fn($r) => (new PackagesController($app))->index($r));
+    $router->get('/admin/packages/{id}/edit', fn($r, $p) => (new PackagesController($app))->edit($r, $p));
+    $router->post('/admin/packages/{id}', fn($r, $p) => (new PackagesController($app))->update($r, $p));
     $router->get('/admin/import', fn($r) => (new ImportController($app))->show($r));
     $router->post('/admin/import/packages', fn($r) => (new ImportController($app))->savePackages($r));
     $router->post('/admin/import/accounts', fn($r) => (new ImportController($app))->importAccounts($r));
