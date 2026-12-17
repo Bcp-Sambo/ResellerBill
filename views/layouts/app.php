@@ -17,6 +17,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <?php foreach ($scripts ?? [] as $js): ?><script src="<?= e($base) ?>/assets/<?= e($js) ?>" defer></script><?php endforeach; ?>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
 <?php $this->include('partials/hills') ?>
 <header class="topbar">
@@ -41,7 +42,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
     <?php endif; ?>
   </div>
 </header>
-<main class="page">
+<main class="page" id="main" tabindex="-1">
   <?php if (!empty($flash)): ?>
     <p class="alert <?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></p>
   <?php endif; ?>

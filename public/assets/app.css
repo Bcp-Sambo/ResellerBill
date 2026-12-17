@@ -143,3 +143,7 @@ textarea.field{height:auto;padding:12px 14px;line-height:1.5}
 
 @media (max-width:600px){.page-head h1{font-size:32px}.page{padding:28px 16px 48px}.topbar{padding:14px 16px}}
 @media (prefers-reduced-motion:no-preference){.btn,.btn2{transition:background .15s}}
+
+.skip{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--primary);color:#fff;padding:10px 18px;border-radius:999px;font-weight:500}
+.skip:focus{left:8px}
+main:focus{outline:none}

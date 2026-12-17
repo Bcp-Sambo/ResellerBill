@@ -1,5 +1,6 @@
-config.php
-storage/logs/*
-storage/*.lock
+/config.php
+/storage/logs/*
+!/storage/logs/.htaccess
+/storage/*.lock
 .env
 *.zip

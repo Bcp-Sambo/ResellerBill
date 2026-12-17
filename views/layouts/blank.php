@@ -12,6 +12,9 @@
 <script src="<?= e($base) ?>/assets/theme.js"></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" tabindex="-1">
 <?= $content ?>
+</main>
 </body>
 </html>
