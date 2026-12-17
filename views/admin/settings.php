@@ -50,7 +50,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
     <h2 id="h_billing">Billing rules</h2>
     <div class="grid2">
       <?php $input('grace_days', 'Grace period (days)', 'text', 'Days after the due date before an account is suspended.', 'inputmode="numeric"') ?>
-      <?php $input('reminder_days', 'Reminder days before due', 'text', 'Comma separated, for example 7,3,1.') ?>
+      <?php $input('reminder_days', 'Reminder days before due', 'text', 'Comma separated, for example 15,7,3,1. The renewal invoice is sent as early as your biggest number (at least 7 days), and that email counts as the first notice.') ?>
     </div>
     <div class="fld"><label for="f_bank_details">Bank transfer details</label>
       <textarea class="field" id="f_bank_details" name="bank_details" rows="4"><?= e($v['bank_details'] ?? '') ?></textarea>

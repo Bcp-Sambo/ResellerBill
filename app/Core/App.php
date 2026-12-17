@@ -149,8 +149,8 @@ final class App
     public function scheduler(): Scheduler
     {
         $mailer = $this->invoiceMailer();
-        $renewals = new RenewalInvoices($this->db(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id));
-        $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true));
+        $renewals = new RenewalInvoices($this->db(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id), max([7, ...$this->reminderSteps()]));
+        $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true), fn(int $id) => $mailer->sendOverdue($id));
         $today = fn(): string => Format::today($this->timezone());
         $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
         return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [

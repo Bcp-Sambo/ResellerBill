@@ -18,6 +18,12 @@ final class InvoiceMailer
         return $this->send($invoiceId, $reminder ? 'reminder' : 'invoice');
     }
 
+    /** Sent once, the moment an invoice turns overdue. */
+    public function sendOverdue(int $invoiceId): bool
+    {
+        return $this->send($invoiceId, 'overdue');
+    }
+
     public function sendReceipt(int $invoiceId): bool
     {
         return $this->send($invoiceId, 'receipt');
@@ -40,12 +46,21 @@ final class InvoiceMailer
                 'bank' => (string) $this->settings->get('bank_details', ''),
                 'link' => rtrim($this->appUrl, '/') . '/portal/invoices/' . $invoiceId,
                 'kind' => $kind,
+                'suspendOn' => null,
             ];
+            if ($kind === 'overdue' && $inv['kind'] === 'renewal' && $inv['service_id'] !== null) {
+                $auto = $this->db->value('SELECT auto_suspend FROM services WHERE id = ?', [$inv['service_id']]);
+                $grace = (int) $this->settings->get('grace_days', '3');
+                if ((int) $auto === 1) {
+                    $data['suspendOn'] = date('Y-m-d', strtotime($inv['due_date'] . ' +' . ($grace + 1) . ' days'));
+                }
+            }
             $number = $inv['number'];
             $company = $data['company'];
             $subject = match ($kind) {
                 'receipt' => "Receipt for invoice $number from $company",
                 'reminder' => "Reminder: invoice $number is due",
+                'overdue' => "Invoice $number is now overdue",
                 default => "Invoice $number from $company",
             };
             $tpl = $kind === 'receipt' ? 'receipt' : 'invoice';

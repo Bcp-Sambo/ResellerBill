@@ -10,8 +10,11 @@ use ResellerBill\Core\Format;
 /** Scheduler jobs about unpaid invoices: reminders before the due date, and the overdue status after it. */
 final class Dunning
 {
-    /** @param callable(int):void $sendReminder emails the reminder for an invoice id */
-    public function __construct(private Db $db, private $sendReminder) {}
+    /**
+     * @param callable(int):void $sendReminder emails the reminder for an invoice id
+     * @param callable(int):void|null $sendOverdue emails the one-time overdue notice
+     */
+    public function __construct(private Db $db, private $sendReminder, private $sendOverdue = null) {}
 
     /**
      * Each step (for example 7, 3 and 1 days before the due date) is emailed at most once per invoice.
@@ -54,10 +57,23 @@ final class Dunning
         return "reminders sent: $sent";
     }
 
-    /** Unpaid invoices past their due date become 'overdue'. Safe to repeat. */
+    /** Unpaid invoices past their due date become 'overdue' and the customer is told once. Safe to repeat. */
     public function markOverdue(string $today): string
     {
-        $n = $this->db->run("UPDATE invoices SET status = 'overdue' WHERE status = 'sent' AND due_date < ?", [$today])->rowCount();
+        $n = 0;
+        foreach ($this->db->all("SELECT id FROM invoices WHERE status = 'sent' AND due_date < ? ORDER BY id LIMIT 500", [$today]) as $row) {
+            // Only the run that actually flips the status sends the email, so it can never go out twice.
+            if ($this->db->run("UPDATE invoices SET status = 'overdue' WHERE id = ? AND status = 'sent'", [$row['id']])->rowCount() !== 1) {
+                continue;
+            }
+            $n++;
+            if ($this->sendOverdue) {
+                try {
+                    ($this->sendOverdue)((int) $row['id']);
+                } catch (\Throwable) {
+                    // a failed email never blocks the status change
+                }
+            }
+        }
         return "invoices marked overdue: $n";
-    }
-}
+    }}

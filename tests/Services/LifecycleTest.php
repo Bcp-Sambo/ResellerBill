@@ -75,13 +75,18 @@ final class LifecycleTest extends DbTestCase
     private int $pid = 0;
     private array $events = [];
     private array $reminders = [];
+    private array $overdueMails = [];
+    private int $lead = 7;
+    private array $steps = [7, 3, 1];
     private Settings $settings;
 
     private function boot(): void
     {
         $this->db = $this->freshDb();
         $this->whm = new StatefulWhm();
-        $this->events = $this->reminders = [];
+        $this->events = $this->reminders = $this->overdueMails = [];
+        $this->lead = 7;
+        $this->steps = [7, 3, 1];
         $client = new WhmClient('h.example.com', 'r', 'TOKEN', $this->whm);
         $this->life = new ServiceLifecycle($this->db, fn() => $client, new Audit($this->db), function (string $e, int $sid, ?int $iid): void { $this->events[] = "$e:$sid"; });
         $this->inv = new Invoicing($this->db);
@@ -101,15 +106,15 @@ final class LifecycleTest extends DbTestCase
 
     private function jobs(string $today, int $grace = 3): array
     {
-        $renew = new RenewalInvoices($this->db, $this->inv, function (int $id): void { $this->events[] = "invoice:$id"; });
-        $dun = new Dunning($this->db, function (int $id): void { $this->reminders[] = $id; });
+        $renew = new RenewalInvoices($this->db, $this->inv, function (int $id): void { $this->events[] = "invoice:$id"; }, $this->lead);
+        $dun = new Dunning($this->db, function (int $id): void { $this->reminders[] = $id; }, function (int $id): void { $this->overdueMails[] = $id; });
         $maxBefore = (int) $this->db->value('SELECT COALESCE(MAX(id), 0) FROM invoices');
         $created = $renew->run($today);
         // Invoices created by this run were issued on the simulated day, not on the real calendar day.
         $this->db->run('UPDATE invoices SET issued_at = ? WHERE id > ?', [$today . ' 09:00:00', $maxBefore]);
         return [
             $created,
-            $dun->reminders($today, [7, 3, 1]),
+            $dun->reminders($today, $this->steps),
             $dun->markOverdue($today),
             $this->life->suspendOverdue($today, $grace),
             $this->life->restorePaid($today),
@@ -310,5 +315,39 @@ final class LifecycleTest extends DbTestCase
         $this->assertSame('not due yet', $drift->runIfDue(), 'runs about once a night');
         $this->assertTrue($drift->report()['checked_at'] !== null);
         $this->assertSame('skipped: WHM is not set up', (new DriftCheck($this->db, $this->settings, fn() => null))->run());
+    }
+
+    public function testOverdueNoticeIsEmailedOnceWhenTheInvoiceTurnsOverdue(): void
+    {
+        $this->boot();
+        $this->service('late1', '2027-01-10');
+        $this->jobs('2027-01-03');
+        $this->jobs('2027-01-10'); // due today: not overdue
+        $this->assertSame([], $this->overdueMails);
+        for ($i = 0; $i < 4; $i++) {
+            $this->jobs('2027-01-11');
+        }
+        $this->assertSame(1, count($this->overdueMails), 'one notice however often the scheduler runs');
+        $this->jobs('2027-01-15');
+        $this->assertSame(1, count($this->overdueMails));
+    }
+
+    public function testFifteenDayReminderStartsTheInvoiceEarlierAndKeepsEachStepOnce(): void
+    {
+        $this->boot();
+        $this->lead = 15;
+        $this->steps = [15, 7, 3, 1];
+        $this->service('early', '2027-02-01');
+        $this->jobs('2027-01-16'); // 16 days left
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM invoices'), '16 days out: too early');
+        $this->jobs('2027-01-17'); // 15 days left: the invoice goes out
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM invoices'));
+        $this->assertSame([], $this->reminders, 'the invoice email is the first notice');
+        $this->jobs('2027-01-17');
+        $this->jobs('2027-01-25'); // 7 days left
+        $this->jobs('2027-01-29'); // 3 days left
+        $this->jobs('2027-01-31'); // 1 day left
+        $this->jobs('2027-01-31');
+        $this->assertSame(3, count($this->reminders), 'reminders at 7, 3 and 1 days, once each');
     }
 }

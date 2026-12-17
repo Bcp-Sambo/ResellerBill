@@ -5,7 +5,12 @@ use ResellerBill\Core\Money;
 ?>
 <div style="font-family:Arial,sans-serif;color:#0F172A;max-width:560px">
 <p>Hi <?= e($inv['client_name']) ?>,</p>
+<?php if ($kind === 'overdue'): ?>
+<p>Invoice <b><?= e($inv['number']) ?></b> from <?= e($company) ?> was due on <b><?= e(Format::date($inv['due_date'])) ?></b> and has not been paid yet.</p>
+<?php if ($suspendOn): ?><p><b>Please pay by <?= e(Format::date($suspendOn)) ?></b>. After that date your hosting may be suspended until the invoice is paid.</p><?php endif; ?>
+<?php else: ?>
 <p><?= $kind === 'reminder' ? 'This is a friendly reminder that invoice' : 'Here is invoice' ?> <b><?= e($inv['number']) ?></b> from <?= e($company) ?>, due <b><?= e(Format::date($inv['due_date'])) ?></b>.</p>
+<?php endif; ?>
 <table style="border-collapse:collapse;width:100%;margin:12px 0">
 <?php foreach ($items as $it): ?>
 <tr><td style="padding:8px 0;border-bottom:1px solid #E3E6F5"><?= e($it['description']) ?><?= (int) $it['qty'] > 1 ? ' × ' . (int) $it['qty'] : '' ?></td><td style="padding:8px 0;border-bottom:1px solid #E3E6F5;text-align:right"><?= e(Money::format((int) $it['qty'] * (int) $it['unit_kobo'])) ?></td></tr>

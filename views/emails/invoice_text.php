@@ -5,7 +5,13 @@ use ResellerBill\Core\Money;
 ?>
 Hi <?= $inv['client_name'] ?>,
 
+<?php if ($kind === 'overdue'): ?>
+Invoice <?= $inv['number'] ?> from <?= $company ?> was due on <?= Format::date($inv['due_date']) ?> and has not been paid yet.
+<?php if ($suspendOn): ?>Please pay by <?= Format::date($suspendOn) ?>. After that date your hosting may be suspended until the invoice is paid.
+<?php endif; ?>
+<?php else: ?>
 <?= $kind === 'reminder' ? 'Friendly reminder: invoice' : 'Invoice' ?> <?= $inv['number'] ?> from <?= $company ?>, due <?= Format::date($inv['due_date']) ?>.
+<?php endif; ?>
 
 <?php foreach ($items as $it): ?>
 - <?= $it['description'] ?><?= (int) $it['qty'] > 1 ? ' x ' . (int) $it['qty'] : '' ?>: <?= Money::format((int) $it['qty'] * (int) $it['unit_kobo']) ?>
