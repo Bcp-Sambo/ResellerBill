@@ -15,6 +15,7 @@ abstract class BaseController
     /** Pages that exist so far. Later milestones add their entries here. */
     private const NAV = [
         ['Dashboard', '/admin', 'dashboard'],
+        ['Invoices', '/admin/invoices', 'invoices'],
         ['Import', '/admin/import', 'import'],
         ['Settings', '/admin/settings', 'settings'],
     ];

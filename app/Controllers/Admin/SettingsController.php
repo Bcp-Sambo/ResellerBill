@@ -38,7 +38,7 @@ final class SettingsController extends BaseController
             'timezones' => timezone_identifiers_list(),
             'cronUrl' => '*/5 * * * * curl -fsS "' . $appUrl . '/cron.php?key=' . $secret . '" >/dev/null',
             'cronCli' => '*/5 * * * * php ' . $this->app->root . '/public/cron.php >/dev/null 2>&1',
-            'lastCron' => $s->get('last_cron_at', ''),
+            'lastCron' => \ResellerBill\Services\Scheduler::status($s)['text'],
         ], 'settings', 'Settings', $status);
     }
 

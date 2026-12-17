@@ -93,7 +93,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
 <section class="card section" aria-labelledby="h_cron">
   <h2 id="h_cron">Scheduled tasks (cron)</h2>
   <p class="sub">Add one of these in cPanel &gt; Cron Jobs. It must run every 5 minutes.
-    Last run: <strong><?= $lastCron !== '' && $lastCron !== null ? e($lastCron) . ' UTC' : 'never' ?></strong></p>
+    <strong><?= e($lastCron) ?></strong></p>
   <pre><?= e($cronUrl) ?></pre>
   <pre><?= e($cronCli) ?></pre>
 </section>

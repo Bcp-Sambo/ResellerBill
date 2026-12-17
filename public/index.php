@@ -10,6 +10,7 @@ use ResellerBill\Core\Response;
 use ResellerBill\Core\Router;
 use ResellerBill\Core\Session;
 use ResellerBill\Services\Installer;
+use ResellerBill\Services\LazyCron;
 
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
@@ -33,3 +34,9 @@ if ($request->path === '/admin' || str_starts_with($request->path, '/admin/')) {
 $router = new Router();
 (require $root . '/app/routes.php')($router, $app);
 $router->dispatch($request)->send();
+
+// Fallback cron: runs after the page has been sent, so visitors never wait for it.
+if (function_exists('fastcgi_finish_request')) {
+    fastcgi_finish_request();
+}
+LazyCron::maybeRun($app);

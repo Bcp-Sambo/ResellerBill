@@ -5,9 +5,12 @@ declare(strict_types=1);
 use ResellerBill\Controllers\Admin\AuthController;
 use ResellerBill\Controllers\Admin\DashboardController;
 use ResellerBill\Controllers\Admin\ImportController;
+use ResellerBill\Controllers\Admin\InvoicesController;
+use ResellerBill\Controllers\Admin\SchedulerController;
 use ResellerBill\Controllers\Admin\SettingsController;
 use ResellerBill\Controllers\Portal\AuthController as PortalAuth;
 use ResellerBill\Controllers\Portal\DashboardController as PortalDashboard;
+use ResellerBill\Controllers\Portal\InvoicesController as PortalInvoices;
 use ResellerBill\Core\App;
 use ResellerBill\Core\Router;
 
@@ -26,6 +29,13 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/import/packages', fn($r) => (new ImportController($app))->savePackages($r));
     $router->post('/admin/import/accounts', fn($r) => (new ImportController($app))->importAccounts($r));
 
+    $router->get('/admin/invoices', fn($r) => (new InvoicesController($app))->index($r));
+    $router->post('/admin/invoices', fn($r) => (new InvoicesController($app))->create($r));
+    $router->get('/admin/invoices/{id}', fn($r, $p) => (new InvoicesController($app))->show($r, $p));
+    $router->post('/admin/invoices/{id}/paid', fn($r, $p) => (new InvoicesController($app))->markPaid($r, $p));
+    $router->post('/admin/invoices/{id}/remind', fn($r, $p) => (new InvoicesController($app))->remind($r, $p));
+    $router->post('/admin/invoices/{id}/send', fn($r, $p) => (new InvoicesController($app))->send($r, $p));
+    $router->post('/admin/scheduler/run', fn($r) => (new SchedulerController($app))->runNow($r));
     // Customer portal
     $router->get('/login', fn($r) => (new PortalAuth($app))->showLogin($r));
     $router->post('/login', fn($r) => (new PortalAuth($app))->requestLink($r));
@@ -33,5 +43,7 @@ return static function (Router $router, App $app): void {
     $router->post('/login/verify', fn($r) => (new PortalAuth($app))->verify($r));
     $router->post('/logout', fn($r) => (new PortalAuth($app))->logout($r));
     $router->get('/portal', fn($r) => (new PortalDashboard($app))->index($r));
+    $router->get('/portal/invoices', fn($r) => (new PortalInvoices($app))->index($r));
+    $router->get('/portal/invoices/{id}', fn($r, $p) => (new PortalInvoices($app))->show($r, $p));
     $router->post('/portal/services/{id}/cpanel', fn($r, $p) => (new PortalDashboard($app))->openCpanel($r, $p));
 };

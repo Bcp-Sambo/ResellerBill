@@ -1,0 +1,25 @@
+<?php
+// SPDX-License-Identifier: AGPL-3.0-or-later
+use ResellerBill\Core\Format;
+use ResellerBill\Core\Money;
+?>
+Hi <?= $inv['client_name'] ?>,
+
+<?= $kind === 'reminder' ? 'Friendly reminder: invoice' : 'Invoice' ?> <?= $inv['number'] ?> from <?= $company ?>, due <?= Format::date($inv['due_date']) ?>.
+
+<?php foreach ($items as $it): ?>
+- <?= $it['description'] ?><?= (int) $it['qty'] > 1 ? ' x ' . (int) $it['qty'] : '' ?>: <?= Money::format((int) $it['qty'] * (int) $it['unit_kobo']) ?>
+
+<?php endforeach; ?>
+Total: <?= Money::format((int) $inv['total_kobo']) ?>
+
+
+View invoice: <?= $link ?>
+
+<?php if ($bank !== ''): ?>
+
+Pay by bank transfer:
+<?= $bank ?>
+
+Use <?= $inv['number'] ?> as the payment reference.
+<?php endif; ?>

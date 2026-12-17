@@ -1,0 +1,163 @@
+<?php
+// SPDX-License-Identifier: AGPL-3.0-or-later
+declare(strict_types=1);
+
+namespace ResellerBill\Services;
+
+use ResellerBill\Core\Db;
+use ResellerBill\Core\Format;
+
+/** Creates invoices and records payments. All money is integer kobo. */
+final class Invoicing
+{
+    public function __construct(private Db $db) {}
+
+    /**
+     * @param array{client_id:int, kind:string, due_date:string, status:string, items:array<int,array{description:string,qty:int,unit_kobo:int,package_id?:?int}>, service_id?:?int, order_id?:?int, renewal_for?:?string} $d
+     * @return int invoice id
+     */
+    public function create(array $d): int
+    {
+        if (!in_array($d['status'], ['draft', 'sent'], true)) {
+            throw new \InvalidArgumentException('A new invoice is either a draft or sent.');
+        }
+        if ($d['items'] === []) {
+            throw new \InvalidArgumentException('An invoice needs at least one line.');
+        }
+        $total = 0;
+        foreach ($d['items'] as $it) {
+            if ($it['qty'] < 1 || $it['unit_kobo'] < 0) {
+                throw new \InvalidArgumentException('Invalid invoice line.');
+            }
+            $total += $it['qty'] * $it['unit_kobo'];
+        }
+        return (int) $this->db->transaction(function (Db $db) use ($d, $total): int {
+            $number = $this->nextNumber($db);
+            $id = $db->insert(
+                'INSERT INTO invoices (number, client_id, service_id, order_id, status, kind, subtotal_kobo, total_kobo, issued_at, due_date, renewal_for)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $number, $d['client_id'], $d['service_id'] ?? null, $d['order_id'] ?? null, $d['status'], $d['kind'],
+                    $total, $total, $d['status'] === 'sent' ? gmdate('Y-m-d H:i:s') : null, $d['due_date'], $d['renewal_for'] ?? null,
+                ]
+            );
+            foreach ($d['items'] as $it) {
+                $db->run(
+                    'INSERT INTO invoice_items (invoice_id, description, qty, unit_kobo, package_id) VALUES (?, ?, ?, ?, ?)',
+                    [$id, $it['description'], $it['qty'], $it['unit_kobo'], $it['package_id'] ?? null]
+                );
+            }
+            return $id;
+        });
+    }
+
+    /**
+     * Creates the renewal invoice for a service's current due date. Returns null if it already exists.
+     * Safe to call any number of times: the database allows only one per service and due date.
+     * @param array<string,mixed> $service row from services joined with package name
+     */
+    public function createRenewal(array $service): ?int
+    {
+        $due = (string) $service['next_due_date'];
+        $desc = sprintf('%s hosting, %s (%s renewal)', $service['package_name'] ?? 'Hosting', $service['domain'], $service['cycle']);
+        try {
+            return $this->create([
+                'client_id' => (int) $service['client_id'],
+                'service_id' => (int) $service['id'],
+                'kind' => 'renewal',
+                'status' => 'sent',
+                'due_date' => $due,
+                'renewal_for' => $due,
+                'items' => [['description' => $desc, 'qty' => 1, 'unit_kobo' => (int) $service['price_kobo']]],
+            ]);
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') {
+                return null; // already invoiced for this due date
+            }
+            throw $e;
+        }
+    }
+
+    /** Sequential INV-0001 numbers. The counter row is locked so concurrent requests never collide. */
+    private function nextNumber(Db $db): string
+    {
+        $db->run("INSERT INTO counters (name, value) VALUES ('invoice', 0) ON DUPLICATE KEY UPDATE value = value");
+        $n = (int) $db->value("SELECT value FROM counters WHERE name = 'invoice' FOR UPDATE") + 1;
+        $db->run("UPDATE counters SET value = ? WHERE name = 'invoice'", [$n]);
+        return 'INV-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Moves a draft to sent. */
+    public function markSent(int $invoiceId): bool
+    {
+        return $this->db->run(
+            "UPDATE invoices SET status = 'sent', issued_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'draft'",
+            [$invoiceId]
+        )->rowCount() === 1;
+    }
+
+    /**
+     * Records a confirmed payment and marks the invoice paid, in one transaction.
+     * Calling it again for the same invoice or reference changes nothing.
+     * A renewal moves the service's next due date forward one cycle from the OLD due date.
+     * @return array{changed:bool, reason:string}
+     */
+    public function markPaid(int $invoiceId, string $gateway, string $reference, ?string $rawJson = null): array
+    {
+        try {
+            return $this->db->transaction(function (Db $db) use ($invoiceId, $gateway, $reference, $rawJson): array {
+                $inv = $db->one('SELECT * FROM invoices WHERE id = ? FOR UPDATE', [$invoiceId]);
+                if ($inv === null) {
+                    return ['changed' => false, 'reason' => 'not_found'];
+                }
+                if ($inv['status'] === 'paid') {
+                    return ['changed' => false, 'reason' => 'already_paid'];
+                }
+                if ($inv['status'] === 'void') {
+                    return ['changed' => false, 'reason' => 'void'];
+                }
+                $db->run(
+                    "INSERT INTO payments (invoice_id, gateway, reference, amount_kobo, status, raw_json, confirmed_at) VALUES (?, ?, ?, ?, 'confirmed', ?, UTC_TIMESTAMP())",
+                    [$invoiceId, $gateway, $reference, $inv['total_kobo'], $rawJson]
+                );
+                $db->run("UPDATE invoices SET status = 'paid', paid_at = UTC_TIMESTAMP() WHERE id = ?", [$invoiceId]);
+                if ($inv['kind'] === 'renewal' && $inv['service_id'] !== null) {
+                    $svc = $db->one('SELECT id, cycle, next_due_date FROM services WHERE id = ? FOR UPDATE', [$inv['service_id']]);
+                    if ($svc !== null && $svc['next_due_date'] !== null && $inv['renewal_for'] !== null && $svc['next_due_date'] === $inv['renewal_for']) {
+                        $db->run('UPDATE services SET next_due_date = ? WHERE id = ?', [Format::addCycle($svc['next_due_date'], $svc['cycle']), $svc['id']]);
+                    }
+                }
+                return ['changed' => true, 'reason' => 'paid'];
+            });
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') {
+                return ['changed' => false, 'reason' => 'duplicate_reference'];
+            }
+            throw $e;
+        }
+    }
+
+    /** @return array{label:string, tone:string} */
+    public static function describe(array $inv, string $today): array
+    {
+        switch ($inv['status']) {
+            case 'paid':
+                return ['label' => 'Paid', 'tone' => 'ok'];
+            case 'void':
+                return ['label' => 'Void', 'tone' => 'neutral'];
+            case 'draft':
+                return ['label' => 'Draft', 'tone' => 'neutral'];
+        }
+        $days = Format::daysBetween($today, (string) $inv['due_date']);
+        if ($days < 0) {
+            $n = -$days;
+            return ['label' => 'Overdue ' . $n . ' day' . ($n === 1 ? '' : 's'), 'tone' => 'bad'];
+        }
+        return match (true) {
+            $days === 0 => ['label' => 'Due today', 'tone' => 'warn'],
+            $days === 1 => ['label' => 'Due tomorrow', 'tone' => 'warn'],
+            $days <= 7 => ['label' => 'Due in ' . $days . ' days', 'tone' => 'warn'],
+            default => ['label' => 'Sent', 'tone' => 'info'],
+        };
+    }
+}

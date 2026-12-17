@@ -1,0 +1,63 @@
+<?php
+// SPDX-License-Identifier: AGPL-3.0-or-later
+declare(strict_types=1);
+
+namespace ResellerBill\Services;
+
+use ResellerBill\Core\Db;
+use ResellerBill\Core\View;
+use ResellerBill\Models\Settings;
+
+/** Builds and sends the invoice and receipt emails. Returns false on failure; never throws. */
+final class InvoiceMailer
+{
+    public function __construct(private Db $db, private Settings $settings, private Mailer $mailer, private View $view, private string $appUrl) {}
+
+    public function sendInvoice(int $invoiceId, bool $reminder = false): bool
+    {
+        return $this->send($invoiceId, $reminder ? 'reminder' : 'invoice');
+    }
+
+    public function sendReceipt(int $invoiceId): bool
+    {
+        return $this->send($invoiceId, 'receipt');
+    }
+
+    private function send(int $invoiceId, string $kind): bool
+    {
+        try {
+            $inv = $this->db->one(
+                'SELECT i.*, c.email AS client_email, c.name AS client_name FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.id = ?',
+                [$invoiceId]
+            );
+            if ($inv === null) {
+                return false;
+            }
+            $data = [
+                'inv' => $inv,
+                'items' => $this->db->all('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id', [$invoiceId]),
+                'company' => (string) $this->settings->get('company_name', 'ResellerBill'),
+                'bank' => (string) $this->settings->get('bank_details', ''),
+                'link' => rtrim($this->appUrl, '/') . '/portal/invoices/' . $invoiceId,
+                'kind' => $kind,
+            ];
+            $number = $inv['number'];
+            $company = $data['company'];
+            $subject = match ($kind) {
+                'receipt' => "Receipt for invoice $number from $company",
+                'reminder' => "Reminder: invoice $number is due",
+                default => "Invoice $number from $company",
+            };
+            $tpl = $kind === 'receipt' ? 'receipt' : 'invoice';
+            return $this->mailer->send(
+                (string) $inv['client_email'],
+                $subject,
+                $this->view->render("emails/$tpl", $data),
+                $this->view->render("emails/{$tpl}_text", $data),
+                $kind
+            );
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+}

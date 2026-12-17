@@ -15,6 +15,7 @@ abstract class BaseController
     /** Pages that exist so far. Later milestones add their entries here. */
     private const NAV = [
         ['Dashboard', '/portal', 'dashboard'],
+        ['Invoices', '/portal/invoices', 'invoices'],
     ];
 
     public function __construct(protected App $app) {}

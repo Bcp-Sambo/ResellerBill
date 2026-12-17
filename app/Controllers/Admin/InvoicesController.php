@@ -1,0 +1,183 @@
+<?php
+// SPDX-License-Identifier: AGPL-3.0-or-later
+declare(strict_types=1);
+
+namespace ResellerBill\Controllers\Admin;
+
+use ResellerBill\Core\Flash;
+use ResellerBill\Core\Format;
+use ResellerBill\Core\Money;
+use ResellerBill\Core\Request;
+use ResellerBill\Core\Response;
+use ResellerBill\Services\Invoicing;
+
+final class InvoicesController extends BaseController
+{
+    private function today(): string
+    {
+        return Format::today((string) $this->app->settings()->get('timezone', 'Africa/Lagos'));
+    }
+
+    public function index(Request $r, array $old = [], string $formError = '', int $status = 200): Response
+    {
+        if ($redirect = $this->guard($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $today = $this->today();
+        $filter = in_array($r->input('filter'), ['unpaid', 'overdue', 'paid'], true) ? $r->input('filter') : 'all';
+        $where = match ($filter) {
+            'unpaid' => "i.status IN ('sent', 'overdue')",
+            'overdue' => "i.status IN ('sent', 'overdue') AND i.due_date < ?",
+            'paid' => "i.status = 'paid'",
+            default => '1 = 1',
+        };
+        $rows = $db->all(
+            "SELECT i.*, c.name AS client_name, s.domain, (SELECT description FROM invoice_items WHERE invoice_id = i.id ORDER BY id LIMIT 1) AS first_item
+             FROM invoices i JOIN clients c ON c.id = i.client_id LEFT JOIN services s ON s.id = i.service_id
+             WHERE $where ORDER BY i.id DESC LIMIT 200",
+            $filter === 'overdue' ? [$today] : []
+        );
+        $counts = [
+            'unpaid' => (int) $db->value("SELECT COUNT(*) FROM invoices WHERE status IN ('sent', 'overdue')"),
+            'overdue' => (int) $db->value("SELECT COUNT(*) FROM invoices WHERE status IN ('sent', 'overdue') AND due_date < ?", [$today]),
+        ];
+        foreach ($rows as &$row) {
+            $row['d'] = Invoicing::describe($row, $today);
+        }
+        unset($row);
+        return $this->page($r, 'admin/invoices', [
+            'rows' => $rows,
+            'filter' => $filter,
+            'counts' => $counts,
+            'clients' => $db->all("SELECT id, name, email FROM clients WHERE status = 'active' ORDER BY name"),
+            'old' => $old,
+            'formError' => $formError,
+        ], 'invoices', 'Invoices', $status);
+    }
+
+    public function create(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $old = ['client_id' => $r->input('client_id'), 'description' => $r->input('description'), 'amount' => $r->input('amount'), 'due' => $r->input('due'), 'send_now' => $r->input('send_now')];
+        $kobo = Money::parseNaira($old['amount']);
+        $due = \DateTime::createFromFormat('!Y-m-d', $old['due']);
+        $client = ctype_digit($old['client_id']) ? $db->one("SELECT id FROM clients WHERE id = ? AND status = 'active'", [(int) $old['client_id']]) : null;
+        $error = match (true) {
+            $client === null => 'Choose a client.',
+            $old['description'] === '' => 'Describe what the invoice is for.',
+            $kobo === null || $kobo < 1 => 'Enter an amount greater than zero, for example 35,000.',
+            $due === false || $due->format('Y-m-d') !== $old['due'] => 'Choose a due date.',
+            default => '',
+        };
+        if ($error !== '') {
+            return $this->index($r, $old, $error, 422);
+        }
+        $draft = $r->input('action') === 'draft';
+        $invoicing = new Invoicing($db);
+        $id = $invoicing->create([
+            'client_id' => (int) $client['id'],
+            'kind' => 'manual',
+            'status' => $draft ? 'draft' : 'sent',
+            'due_date' => $old['due'],
+            'items' => [['description' => mb_substr($old['description'], 0, 255), 'qty' => 1, 'unit_kobo' => $kobo]],
+        ]);
+        $number = (string) $db->value('SELECT number FROM invoices WHERE id = ?', [$id]);
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.create', $number, $r->ip());
+        if ($draft) {
+            Flash::set('ok', "Invoice $number saved as a draft.");
+        } elseif ($old['send_now'] === '1') {
+            $sent = $this->app->invoiceMailer()->sendInvoice($id);
+            Flash::set($sent ? 'ok' : 'warn', $sent ? "Invoice $number created and emailed." : "Invoice $number created, but the email could not be sent. Check your email settings.");
+        } else {
+            Flash::set('ok', "Invoice $number created. It was not emailed.");
+        }
+        return Response::redirect($r->url('admin/invoices'));
+    }
+
+    public function show(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $inv = $db->one(
+            'SELECT i.*, c.name AS client_name, c.email AS client_email, s.domain FROM invoices i JOIN clients c ON c.id = i.client_id LEFT JOIN services s ON s.id = i.service_id WHERE i.id = ?',
+            [(int) ($params['id'] ?? 0)]
+        );
+        if ($inv === null) {
+            return Response::html('Page not found', 404);
+        }
+        return $this->page($r, 'admin/invoice', [
+            'inv' => $inv,
+            'items' => $db->all('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id', [$inv['id']]),
+            'payments' => $db->all('SELECT * FROM payments WHERE invoice_id = ? ORDER BY id', [$inv['id']]),
+            'd' => Invoicing::describe($inv, $this->today()),
+        ], 'invoices', $inv['number']);
+    }
+
+    public function markPaid(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $id = (int) ($params['id'] ?? 0);
+        $number = (string) $db->value('SELECT number FROM invoices WHERE id = ?', [$id]);
+        if ($number === '') {
+            return Response::html('Page not found', 404);
+        }
+        $res = $this->app->invoicing()->markPaid($id, 'manual', 'MAN-' . $number . '-' . bin2hex(random_bytes(4)));
+        if ($res['changed']) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.mark_paid', $number, $r->ip());
+            $this->app->invoiceMailer()->sendReceipt($id);
+            Flash::set('ok', "Invoice $number marked as paid and a receipt was emailed.");
+        } else {
+            Flash::set('warn', match ($res['reason']) {
+                'already_paid' => "Invoice $number is already paid.",
+                'void' => "Invoice $number is void and cannot be paid.",
+                default => "Invoice $number could not be marked as paid.",
+            });
+        }
+        return Response::redirect($r->input('back') === 'detail' ? $r->url('admin/invoices/' . $id) : $r->url('admin/invoices'));
+    }
+
+    public function remind(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $inv = $this->app->db()->one('SELECT number, status FROM invoices WHERE id = ?', [$id]);
+        if ($inv === null) {
+            return Response::html('Page not found', 404);
+        }
+        if (!in_array($inv['status'], ['sent', 'overdue'], true)) {
+            Flash::set('warn', 'Only unpaid, sent invoices can be reminded.');
+        } else {
+            $ok = $this->app->invoiceMailer()->sendInvoice($id, true);
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.remind', $inv['number'], $r->ip());
+            Flash::set($ok ? 'ok' : 'warn', $ok ? "Reminder for {$inv['number']} sent." : 'The email could not be sent. Check your email settings.');
+        }
+        return Response::redirect($r->url('admin/invoices'));
+    }
+
+    public function send(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        if ($this->app->invoicing()->markSent($id)) {
+            $ok = $this->app->invoiceMailer()->sendInvoice($id);
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.send', (string) $id, $r->ip());
+            Flash::set($ok ? 'ok' : 'warn', $ok ? 'Invoice sent.' : 'Invoice marked as sent, but the email could not be sent.');
+        } else {
+            Flash::set('warn', 'Only a draft can be sent.');
+        }
+        return Response::redirect($r->url('admin/invoices/' . $id));
+    }
+}

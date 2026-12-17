@@ -18,6 +18,7 @@ final class DashboardController extends BaseController
         return $this->page($r, 'admin/dashboard', [
             'whmReady' => $s->get('whm_host', '') !== '' && $s->isSet('whm_token'),
             'smtpReady' => $s->get('smtp_host', '') !== '',
+            'scheduler' => \ResellerBill\Services\Scheduler::status($s),
         ], 'dashboard', 'Dashboard');
     }
 }

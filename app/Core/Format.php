@@ -33,4 +33,34 @@ final class Format
         $b = new \DateTimeImmutable($to);
         return (int) $a->diff($b)->format('%r%a');
     }
+
+    /** Adds one billing cycle to a date. Month ends are clamped: 31 Jan + 1 month = 28 Feb. */
+    public static function addCycle(string $ymd, string $cycle): string
+    {
+        $d = new \DateTimeImmutable($ymd);
+        $months = $cycle === 'yearly' ? 12 : 1;
+        $y = (int) $d->format('Y');
+        $m = (int) $d->format('n') + $months;
+        $y += intdiv($m - 1, 12);
+        $m = ($m - 1) % 12 + 1;
+        $last = (int) (new \DateTimeImmutable(sprintf('%04d-%02d-01', $y, $m)))->format('t');
+        return sprintf('%04d-%02d-%02d', $y, $m, min((int) $d->format('j'), $last));
+    }
+
+    /** 240 -> "4 min", 7300 -> "2 hours", 90000 -> "1 day" */
+    public static function duration(int $seconds): string
+    {
+        if ($seconds < 90) {
+            return 'a moment';
+        }
+        if ($seconds < 3600 * 1.5) {
+            return round($seconds / 60) . ' min';
+        }
+        if ($seconds < 86400 * 1.5) {
+            $h = (int) round($seconds / 3600);
+            return $h . ' hour' . ($h === 1 ? '' : 's');
+        }
+        $d = (int) round($seconds / 86400);
+        return $d . ' day' . ($d === 1 ? '' : 's');
+    }
 }

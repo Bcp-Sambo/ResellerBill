@@ -3,7 +3,7 @@
 use ResellerBill\Core\Format;
 use ResellerBill\Core\Money;
 
-/** @var array $cards  @var array $counts  @var string $filter  @var ?array $next  @var int $suspended */
+/** @var array $invoices  @var int $unpaidCount  @var int $unpaidTotal  @var array $cards  @var array $counts  @var string $filter  @var ?array $next  @var int $suspended */
 $disk = fn($mb): string => ($mb === null || (int) $mb === 0) ? 'Unlimited' : ((int) $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1), '0'), '.') . ' GB' : (int) $mb . ' MB');
 $pill = fn(string $key, string $label) => '<a class="btn2" href="' . e($base) . '/portal' . ($key === 'all' ? '' : '?filter=' . $key) . '"'
   . ($filter === $key ? ' aria-current="true" style="background:#E8EBFF;border-color:#C9D0FA;color:#2A38C4"' : '') . '>' . e($label) . ' ' . (int) $counts[$key] . '</a>';
@@ -14,6 +14,8 @@ $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" view
 <section aria-label="Summary" class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">
   <div class="card" style="display:flex;align-items:center;gap:16px;padding:18px"><div class="ic" style="background:#E3F5EA;color:#15803D"><?= $icon('<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/>') ?></div>
     <div><div class="muted" style="font-size:15px">Active services</div><div style="font-size:28px;font-weight:600;line-height:1.2"><?= (int) $counts['active'] + (int) $counts['due'] ?></div><div class="muted" style="font-size:13px"><?= (int) $counts['setup'] ?> being set up</div></div></div>
+  <div class="card" style="display:flex;align-items:center;gap:16px;padding:18px"><div class="ic" style="background:#FEF3C7;color:#92400E"><?= $icon('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>') ?></div>
+    <div><div class="muted" style="font-size:15px">Unpaid invoices</div><div style="font-size:28px;font-weight:600;line-height:1.2"><?= (int) $unpaidCount ?></div><div class="muted" style="font-size:13px"><?= $unpaidCount ? e(Money::format($unpaidTotal)) . ' outstanding' : 'All paid up' ?></div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;padding:18px"><div class="ic" style="background:#E8EBFF;color:#3344DD"><?= $icon('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>') ?></div>
     <div><div class="muted" style="font-size:15px">Next renewal</div>
       <div style="font-size:28px;font-weight:600;line-height:1.2"><?= $next ? e(substr(Format::date($next['next_due_date']), 0, -5)) : 'None' ?></div>
@@ -67,3 +69,19 @@ $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" view
   <?php endforeach; ?>
   </div>
 </section>
+
+<?php if ($invoices): ?>
+<section class="card section" aria-label="Invoices">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px"><h2 style="font-size:24px;font-weight:600;margin:0">Invoices</h2><a class="btn2" href="<?= e($base) ?>/portal/invoices">See all</a></div>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>Invoice</th><th>Service</th><th>Due</th><th>Amount</th><th>Status</th><th><span style="position:absolute;left:-9999px">Action</span></th></tr></thead>
+    <tbody>
+    <?php foreach ($invoices as $i): ?>
+      <tr><td style="font-weight:500"><?= e($i['number']) ?></td><td><?= e($i['domain'] ?: '-') ?></td><td><?= e(Format::date($i['due_date'])) ?></td><td><?= e(Money::format((int) $i['total_kobo'])) ?></td>
+        <td><span class="chip <?= e($i['d']['tone']) ?>"><?= e($i['d']['label']) ?></span></td>
+        <td style="text-align:right"><a class="btn2" href="<?= e($base) ?>/portal/invoices/<?= (int) $i['id'] ?>"><?= $i['status'] === 'paid' ? 'Receipt' : 'View' ?></a></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+</section>
+<?php endif; ?>

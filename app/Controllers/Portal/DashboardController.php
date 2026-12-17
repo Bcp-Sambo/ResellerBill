@@ -8,7 +8,9 @@ use ResellerBill\Core\Flash;
 use ResellerBill\Core\Format;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
+use ResellerBill\Services\ClientInvoices;
 use ResellerBill\Services\ClientServices;
+use ResellerBill\Services\Invoicing;
 
 final class DashboardController extends BaseController
 {
@@ -39,7 +41,21 @@ final class DashboardController extends BaseController
         if ($filter !== 'all') {
             $cards = array_values(array_filter($cards, fn($c) => $c['d']['group'] === $filter));
         }
+        $invoices = (new ClientInvoices($this->app->db()))->listFor((int) $client['id'], 50);
+        $unpaidCount = 0;
+        $unpaidTotal = 0;
+        foreach ($invoices as &$inv) {
+            $inv['d'] = Invoicing::describe($inv, $today);
+            if ($inv['status'] !== 'paid') {
+                $unpaidCount++;
+                $unpaidTotal += (int) $inv['total_kobo'];
+            }
+        }
+        unset($inv);
         return $this->page($r, 'portal/dashboard', [
+            'invoices' => array_slice($invoices, 0, 5),
+            'unpaidCount' => $unpaidCount,
+            'unpaidTotal' => $unpaidTotal,
             'cards' => $cards,
             'counts' => $counts,
             'filter' => $filter,

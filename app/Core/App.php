@@ -6,7 +6,11 @@ namespace ResellerBill\Core;
 
 use ResellerBill\Models\Settings;
 use ResellerBill\Services\Audit;
+use ResellerBill\Services\InvoiceMailer;
+use ResellerBill\Services\Invoicing;
 use ResellerBill\Services\Mailer;
+use ResellerBill\Services\RenewalInvoices;
+use ResellerBill\Services\Scheduler;
 use ResellerBill\Whm\CurlHttp;
 use ResellerBill\Whm\WhmClient;
 
@@ -63,5 +67,26 @@ final class App
         $user = (string) $s->get('whm_user', '');
         $token = (string) $s->get('whm_token', '');
         return ($host === '' || $user === '' || $token === '') ? null : new WhmClient($host, $user, $token, new CurlHttp(30));
+    }
+
+    public function invoicing(): Invoicing
+    {
+        return new Invoicing($this->db());
+    }
+
+    public function invoiceMailer(): InvoiceMailer
+    {
+        return new InvoiceMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''));
+    }
+
+    /** The scheduler with every job registered. Later milestones add their jobs here. */
+    public function scheduler(): Scheduler
+    {
+        $mailer = $this->invoiceMailer();
+        $renewals = new RenewalInvoices($this->db(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id));
+        $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
+        return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [
+            'renewal_invoices' => fn() => $renewals->run(\ResellerBill\Core\Format::today($tz())),
+        ]);
     }
 }
