@@ -7,6 +7,8 @@ namespace ResellerBill\Core;
 use ResellerBill\Models\Settings;
 use ResellerBill\Services\Audit;
 use ResellerBill\Services\Mailer;
+use ResellerBill\Whm\CurlHttp;
+use ResellerBill\Whm\WhmClient;
 
 /** Holds the shared objects for one request. Built lazily so a page that needs no database never connects. */
 final class App
@@ -51,5 +53,15 @@ final class App
     public function mailer(): Mailer
     {
         return new Mailer($this->db(), $this->settings(), $this->root);
+    }
+
+    /** WHM client from saved settings, or null if WHM is not set up yet. */
+    public function whm(): ?WhmClient
+    {
+        $s = $this->settings();
+        $host = (string) $s->get('whm_host', '');
+        $user = (string) $s->get('whm_user', '');
+        $token = (string) $s->get('whm_token', '');
+        return ($host === '' || $user === '' || $token === '') ? null : new WhmClient($host, $user, $token, new CurlHttp(30));
     }
 }

@@ -12,6 +12,7 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <title><?= e($title) ?> · <?= e($company ?? 'ResellerBill') ?></title>
 <link rel="preload" href="<?= e($base) ?>/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
+<?php foreach ($scripts ?? [] as $js): ?><script src="<?= e($base) ?>/assets/<?= e($js) ?>" defer></script><?php endforeach; ?>
 </head>
 <body>
 <div class="shell">

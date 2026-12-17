@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ResellerBill\Controllers\Admin\AuthController;
 use ResellerBill\Controllers\Admin\DashboardController;
+use ResellerBill\Controllers\Admin\ImportController;
 use ResellerBill\Controllers\Admin\SettingsController;
 use ResellerBill\Core\App;
 use ResellerBill\Core\Router;
@@ -19,4 +20,7 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/settings', fn($r) => (new SettingsController($app))->save($r));
     $router->post('/admin/settings/test-email', fn($r) => (new SettingsController($app))->testEmail($r));
     $router->post('/admin/settings/test-whm', fn($r) => (new SettingsController($app))->testWhm($r));
+    $router->get('/admin/import', fn($r) => (new ImportController($app))->show($r));
+    $router->post('/admin/import/packages', fn($r) => (new ImportController($app))->savePackages($r));
+    $router->post('/admin/import/accounts', fn($r) => (new ImportController($app))->importAccounts($r));
 };
