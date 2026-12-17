@@ -30,6 +30,38 @@ final class ClientsController extends BaseController
         return $this->page($r, 'admin/clients', ['rows' => $rows, 'q' => $q], 'clients', 'Clients');
     }
 
+    public function create(Request $r, array $old = [], array $errors = [], int $status = 200): Response
+    {
+        if ($redirect = $this->guard($r)) {
+            return $redirect;
+        }
+        return $this->page($r, 'admin/client_edit', ['c' => null, 'v' => $old + ['country' => 'Nigeria'], 'errors' => $errors], 'clients', 'Add a client', $status);
+    }
+
+    public function store(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $res = ClientDetails::validateEdit($r->post);
+        $errors = $res['errors'];
+        if (!isset($errors['email']) && $db->value('SELECT COUNT(*) FROM clients WHERE email = ?', [$res['values']['email']]) > 0) {
+            $errors['email'] = 'A client with this email address already exists.';
+        }
+        if ($errors) {
+            return $this->create($r, $res['values'], $errors, 422);
+        }
+        $v = $res['values'];
+        $id = $db->insert(
+            'INSERT INTO clients (name, email, company, phone, address, city, state, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$v['name'], $v['email'], $v['company'], $v['phone'], $v['address'], $v['city'], $v['state'], $v['country']]
+        );
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'client.create', (string) $id, $r->ip());
+        Flash::set('ok', 'Client added. Add their hosting service next, or create an invoice for them.');
+        return Response::redirect($r->url('admin/clients/' . $id));
+    }
+
     public function edit(Request $r, array $params, array $old = [], array $errors = [], int $status = 200): Response
     {
         if ($redirect = $this->guard($r)) {

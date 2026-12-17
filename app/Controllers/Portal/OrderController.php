@@ -46,6 +46,7 @@ final class OrderController extends BaseController
             'methods' => $this->methods(),
             'hasTerms' => trim((string) $this->app->settings()->get('invoice_terms', '')) !== '',
             'vatRate' => (string) $this->app->settings()->get('vat_rate', ''),
+            'vatMode' => (string) $this->app->settings()->get('vat_mode', 'included') === 'added' ? 'added' : 'included',
             'old' => $old + ($client ? ($this->app->db()->one('SELECT phone, address, city, state, country FROM clients WHERE id = ?', [$client['id']]) ?? []) : []) + ['cycle' => $cycle, 'country' => 'Nigeria'],
             'error' => $error,
             'loggedIn' => $client !== null,

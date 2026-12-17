@@ -19,7 +19,7 @@ use ResellerBill\Core\Money;
 <?php foreach ($items as $it): ?>
 <tr><td style="padding:8px 0;border-bottom:1px solid #E3E6F5"><?= e($it['description']) ?><?= (int) $it['qty'] > 1 ? ' × ' . (int) $it['qty'] : '' ?><?php $term = ResellerBill\Services\Invoicing::termText($it['period_start'] ?? null, $it['period_end'] ?? null); if ($term !== ''): ?><br><span style="color:#5B6478;font-size:13px"><?= e($term) ?></span><?php endif; ?></td><td style="padding:8px 0;border-bottom:1px solid #E3E6F5;text-align:right"><?= e(Money::format((int) $it['qty'] * (int) $it['unit_kobo'])) ?></td></tr>
 <?php endforeach; ?>
-<?php if (!empty($vat)): ?><tr><td style="padding:8px 0;color:#5B6478">Includes VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%)</td><td style="padding:8px 0;text-align:right;color:#5B6478"><?= e(Money::format($vat)) ?></td></tr><?php endif; ?>
+<?php if (!empty($vat)): ?><tr><td style="padding:8px 0;color:#5B6478"><?= !empty($vatAdded) ? 'VAT' : 'Includes VAT' ?> (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%)</td><td style="padding:8px 0;text-align:right;color:#5B6478"><?= e(Money::format($vat)) ?></td></tr><?php endif; ?>
 <tr><td style="padding:10px 0"><b>Total</b></td><td style="padding:10px 0;text-align:right"><b><?= e(Money::format((int) $inv['total_kobo'])) ?></b></td></tr>
 </table>
 <p><a href="<?= e($payLink ?? $link) ?>" style="display:inline-block;background:#3344DD;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Pay invoice now</a></p>

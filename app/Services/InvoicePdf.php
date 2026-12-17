@@ -46,7 +46,8 @@ final class InvoicePdf
         $this->links = [];
         $paid = $inv['status'] === 'paid';
         $total = (int) $inv['total_kobo'];
-        $vat = Invoicing::vatIncluded($total, $brand['vat_rate'] ?? '');
+        $vi = Invoicing::vatInfo($inv, $brand['vat_rate'] ?? '');
+        $vat = $vi['vat'];
         $m = self::MARGIN;
         $right = self::W - $m;
 
@@ -155,7 +156,7 @@ final class InvoicePdf
             $this->text($tx, $this->y, 'Subtotal', 'R', 10.5);
             $this->textRight($right - 8, $this->y, self::money($total - $vat), 'R', 10.5);
             $this->y -= 16;
-            $this->text($tx, $this->y, 'VAT ' . rtrim(rtrim((string) $brand['vat_rate'], '0'), '.') . '% (included)', 'R', 10.5);
+            $this->text($tx, $this->y, 'VAT ' . rtrim(rtrim($vi['percent'], '0'), '.') . ($vi['added'] ? '%' : '% (included)'), 'R', 10.5);
             $this->textRight($right - 8, $this->y, self::money($vat), 'R', 10.5);
             $this->y -= 16;
         }

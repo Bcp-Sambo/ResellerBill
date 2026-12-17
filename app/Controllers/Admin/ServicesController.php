@@ -18,12 +18,80 @@ final class ServicesController extends BaseController
             return $redirect;
         }
         $filter = in_array($r->input('filter'), ['active', 'suspended'], true) ? $r->input('filter') : 'all';
+        $q = mb_substr($r->input('q'), 0, 100);
+        $like = '%' . addcslashes($q, '\\%_') . '%';
+        $where = [];
+        $args = [];
+        if ($filter !== 'all') {
+            $where[] = 's.status = ?';
+            $args[] = $filter;
+        }
+        if ($q !== '') {
+            $where[] = '(s.domain LIKE ? OR s.cpanel_user LIKE ? OR c.name LIKE ? OR c.email LIKE ?)';
+            array_push($args, $like, $like, $like, $like);
+        }
         $rows = $this->app->db()->all(
             'SELECT s.*, c.name AS client_name, p.name AS package_name FROM services s JOIN clients c ON c.id = s.client_id JOIN packages p ON p.id = s.package_id'
-            . ($filter === 'all' ? '' : ' WHERE s.status = ?') . ' ORDER BY s.domain LIMIT 500',
-            $filter === 'all' ? [] : [$filter]
+            . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY s.domain LIMIT 500',
+            $args
         );
-        return $this->page($r, 'admin/services', ['rows' => $rows, 'filter' => $filter], 'services', 'Services');
+        return $this->page($r, 'admin/services', ['rows' => $rows, 'filter' => $filter, 'q' => $q], 'services', 'Services');
+    }
+
+    public function create(Request $r, array $old = [], array $errors = [], int $status = 200): Response
+    {
+        if ($redirect = $this->guard($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        if (!$old) {
+            $old = ['client_id' => $r->input('client_id'), 'cycle' => 'monthly'];
+        }
+        return $this->page($r, 'admin/service_new', [
+            'v' => $old, 'errors' => $errors,
+            'clients' => $db->all("SELECT id, name, email FROM clients WHERE status = 'active' ORDER BY name"),
+            'packages' => $db->all('SELECT id, name, price_monthly_kobo, price_yearly_kobo FROM packages ORDER BY sort, id'),
+            'scripts' => ['combo.js', 'service-new.js'],
+        ], 'services', 'Add a service', $status);
+    }
+
+    public function store(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $pkg = ctype_digit($r->input('package_id')) ? $db->one('SELECT * FROM packages WHERE id = ?', [(int) $r->input('package_id')]) : null;
+        $client = ctype_digit($r->input('client_id')) ? $db->one("SELECT id FROM clients WHERE id = ? AND status = 'active'", [(int) $r->input('client_id')]) : null;
+        $res = \ResellerBill\Services\ServiceEntry::validate($r->post, $pkg);
+        $errors = $res['errors'];
+        $v = $res['values'];
+        if ($client === null) {
+            $errors['client_id'] = 'Choose a client.';
+        }
+        if (!isset($errors['cpanel_user'])) {
+            if ($db->value('SELECT COUNT(*) FROM services WHERE cpanel_user = ?', [$v['cpanel_user']]) > 0) {
+                $errors['cpanel_user'] = 'This cPanel username is already recorded.';
+            } elseif (($whm = $this->app->whm()) !== null) {
+                try {
+                    if ($whm->accountSummary($v['cpanel_user']) === null) {
+                        $errors['cpanel_user'] = 'WHM has no account with this username. Check the spelling, or create the account in WHM first.';
+                    }
+                } catch (\Throwable) {
+                    // WHM unreachable: record it anyway, the daily check will show any difference.
+                }
+            }
+        }
+        if ($errors) {
+            return $this->create($r, $r->post + ['cycle' => $v['cycle']], $errors, 422);
+        }
+        $id = $db->insert(
+            'INSERT INTO services (client_id, package_id, domain, cpanel_user, cycle, price_kobo, status, next_due_date, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [(int) $client['id'], (int) $pkg['id'], $v['domain'], $v['cpanel_user'], $v['cycle'], $v['price_kobo'], 'active', $v['due'], 'manual']
+        );
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.create', (string) $id, $r->ip());
+        Flash::set('ok', 'Service added. Its renewal invoice is created automatically before the due date.');
+        return Response::redirect($r->url('admin/services/' . $id));
     }
 
     public function show(Request $r, array $params): Response
@@ -46,7 +114,7 @@ final class ServicesController extends BaseController
             's' => $s, 'invoices' => $invoices,
             'addons' => $db->all('SELECT * FROM service_addons WHERE service_id = ? ORDER BY id', [$s['id']]),
             'catalog' => $db->all("SELECT * FROM addons WHERE billing = 'recurring' AND id NOT IN (SELECT addon_id FROM service_addons WHERE service_id = ?) ORDER BY sort, id", [$s['id']]),
-            'scripts' => ['service-addons.js'],
+            'scripts' => ['combo.js', 'service-addons.js'],
         ], 'services', $s['domain']);
     }
 

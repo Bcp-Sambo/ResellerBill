@@ -33,9 +33,11 @@
   add.addEventListener('click', function () {
     var tpl = document.getElementById('line-tpl');
     lines.appendChild(tpl.content.cloneNode(true));
+    if (window.RBCombo) { window.RBCombo.init(lines); }
     renumber();
     var rows = lines.querySelectorAll('.line');
-    rows[rows.length - 1].querySelector('select').focus();
+    var f = rows[rows.length - 1].querySelector('.combo input, select');
+    if (f) { f.focus(); }
   });
   renumber();
 

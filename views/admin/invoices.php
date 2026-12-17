@@ -29,7 +29,7 @@ $post = fn(string $path, string $label, string $cls = 'btn2') => '<form method="
         <td style="white-space:nowrap"><span class="chip <?= e($i['d']['tone']) ?>"><?= e($i['d']['label']) ?></span></td>
         <td style="text-align:right;white-space:nowrap">
           <?php if ($unpaid): ?><?= $post((int) $i['id'] . '/remind', 'Remind') ?> <?= $post((int) $i['id'] . '/paid', 'Mark paid') ?>
-          <?php elseif ($i['status'] === 'draft'): ?><?= $post((int) $i['id'] . '/send', 'Send') ?>
+          <?php elseif ($i['status'] === 'draft'): ?><?= $post((int) $i['id'] . '/send', 'Send') ?> <a class="btn2" style="height:36px" href="<?= e($base) ?>/admin/invoices/<?= (int) $i['id'] ?>">Open</a>
           <?php else: ?><a class="btn2" style="height:36px" href="<?= e($base) ?>/admin/invoices/<?= (int) $i['id'] ?>">View</a><?php endif; ?>
         </td>
       </tr>
@@ -46,8 +46,8 @@ if (!$lines) { $lines = [['desc' => '', 'qty' => '1', 'amount' => '', 'pkg' => '
 $lineRow = function (int $n, array $ln) use ($packages, $addons): void { ?>
   <fieldset class="line">
     <legend>Line <span data-n><?= $n ?></span></legend>
-    <select name="pkg[]" class="field" data-pkg aria-label="Fill this line from the catalog" style="height:42px;font-size:14px">
-      <option value="">Custom line, or pick from your catalog…</option>
+    <select name="pkg[]" class="field" data-pkg data-search aria-label="Fill this line from the catalog" style="height:42px;font-size:14px">
+      <option value="">Pick from catalog (optional)</option>
       <?php if ($packages): ?><optgroup label="Hosting packages">
       <?php foreach ($packages as $p): foreach (['monthly' => 'price_monthly_kobo', 'yearly' => 'price_yearly_kobo'] as $cyc => $col): if ((int) $p[$col] < 1) { continue; } $val = (int) $p['id'] . ':' . $cyc; ?>
         <option value="<?= e($val) ?>" data-desc="<?= e($p['name'] . ' hosting, ' . $cyc) ?>" data-amount="<?= e(Money::plain((int) $p[$col])) ?>"<?= ($ln['pkg'] ?? '') === $val ? ' selected' : '' ?>><?= e($p['name']) ?>, <?= e($cyc) ?> (<?= e(Money::format((int) $p[$col])) ?>)</option>
@@ -59,10 +59,10 @@ $lineRow = function (int $n, array $ln) use ($packages, $addons): void { ?>
         <option value="<?= e($val) ?>" data-desc="<?= e($x['name'] . ($cyc === 'once' ? '' : ', ' . $cyc)) ?>" data-amount="<?= e(Money::plain((int) $kobo)) ?>"<?= ($ln['pkg'] ?? '') === $val ? ' selected' : '' ?>><?= e($x['name']) ?><?= $cyc === 'once' ? ' (one-time' : ', ' . e($cyc) . ' (' ?><?= e(Money::format((int) $kobo)) ?>)</option>
       <?php endforeach; endforeach; ?></optgroup><?php endif; ?>
     </select>
-    <input name="desc[]" class="field" aria-label="Description" value="<?= e($ln['desc']) ?>" placeholder="Description, for example Website setup" style="height:42px">
+    <input name="desc[]" class="field" aria-label="Description" value="<?= e($ln['desc']) ?>" placeholder="Description" style="height:42px">
     <div class="line-nums">
       <input name="qty[]" class="field" aria-label="Quantity" inputmode="numeric" value="<?= e($ln['qty'] !== '' ? $ln['qty'] : '1') ?>" placeholder="Qty" style="height:42px">
-      <input name="amount[]" class="field" aria-label="Price each in naira" inputmode="decimal" value="<?= e($ln['amount']) ?>" placeholder="Price each ₦, for example 35,000" style="height:42px">
+      <input name="amount[]" class="field" aria-label="Price each in naira" inputmode="decimal" value="<?= e($ln['amount']) ?>" placeholder="Price each ₦" style="height:42px">
     </div>
     <button type="button" class="btn2 line-remove" data-remove style="height:34px">Remove line</button>
   </fieldset>
@@ -75,7 +75,7 @@ $lineRow = function (int $n, array $ln) use ($packages, $addons): void { ?>
     <?php if ($formError): ?><p class="alert bad" role="alert" style="margin:0"><?= e($formError) ?></p><?php endif; ?>
     <div class="grid2">
       <div class="fld" style="margin:0"><label for="ci">Client</label>
-        <select id="ci" name="client_id" class="field" required><option value="">Choose a client</option>
+        <select id="ci" name="client_id" class="field" data-search required><option value="">Choose a client</option>
           <?php foreach ($clients as $c): ?><option value="<?= (int) $c['id'] ?>"<?= ($old['client_id'] ?? '') === (string) $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?> (<?= e($c['email']) ?>)</option><?php endforeach; ?>
         </select></div>
       <div class="fld" style="margin:0"><label for="dd">Due date</label><input id="dd" name="due" type="date" class="field" value="<?= e($old['due'] ?? '') ?>" required></div>

@@ -48,11 +48,14 @@ final class InvoiceMailer
                 'payLink' => (new PayLink($this->secret))->url($this->appUrl, $invoiceId),
                 'kind' => $kind,
                 'suspendOn' => null,
-                'vatRate' => (string) $this->settings->get('vat_rate', ''),
+                'vatRate' => '',
                 'hasPdf' => false,
             ];
             $data['billTo'] = ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']]);
-            $data['vat'] = Invoicing::vatIncluded((int) $inv['total_kobo'], $data['vatRate']);
+            $vi = Invoicing::vatInfo($inv, (string) $this->settings->get('vat_mode', 'included') === 'added' ? '' : (string) $this->settings->get('vat_rate', ''));
+            $data['vat'] = $vi['vat'];
+            $data['vatRate'] = $vi['percent'];
+            $data['vatAdded'] = $vi['added'];
             $attachments = [];
             // The first email about an invoice, and the receipt, carry a PDF copy. Reminders only link to it.
             if (in_array($kind, ['invoice', 'receipt'], true) && $this->mailer->canAttach()) {

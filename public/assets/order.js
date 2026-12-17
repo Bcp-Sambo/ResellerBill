@@ -47,6 +47,13 @@
       }
     });
     if (extras) { extras.hidden = !any; }
+    var vat = +form.getAttribute('data-vat') || 0, vatRow = form.querySelector('[data-sum-vat]');
+    var vatKobo = haveOne && vat > 0 ? Math.round(total * vat / 100) : 0;
+    if (vatRow) {
+      vatRow.hidden = vatKobo <= 0;
+      if (vatKobo > 0) { form.querySelector('[data-vat-label]').textContent = 'VAT ' + vat + '%'; form.querySelector('[data-vat-amount]').textContent = money(vatKobo); }
+    }
+    total += vatKobo;
     var shown = haveOne ? money(total) : '-';
     form.querySelector('[data-sum-name]').textContent = name;
     form.querySelector('[data-sum-cycle]').textContent = y ? 'Yearly' : 'Monthly';

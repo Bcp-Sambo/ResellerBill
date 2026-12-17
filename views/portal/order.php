@@ -16,7 +16,7 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
   <section class="card section"><h2>Ordering is not open yet</h2>
     <p class="sub"><?= !$packages ? 'No packages are available to order right now.' : 'No payment method is set up yet.' ?> Please check back soon or contact us.</p></section>
 <?php else: ?>
-<form method="post" action="<?= e($base) ?>/order" data-order-form style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<form method="post" action="<?= e($base) ?>/order" data-order-form data-vat="<?= e(($vatMode ?? 'included') === 'added' && (float) ($vatRate ?? 0) > 0 ? (string) (float) $vatRate : '0') ?>" style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
   <?= $csrf->field() ?>
   <div style="flex:2 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px">
     <?php if ($error): ?><p class="alert bad" role="alert" style="margin:0"><?= e($error) ?></p><?php endif; ?>
@@ -95,9 +95,10 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
     <div style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)">Package</span><b style="font-weight:500" data-sum-name>-</b></div>
     <div style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)">Billing</span><b style="font-weight:500" data-sum-cycle>-</b></div>
     <div data-sum-extras hidden style="display:flex;flex-direction:column;gap:6px;font-size:15px"></div>
+    <div data-sum-vat hidden style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)" data-vat-label>VAT</span><b style="font-weight:500" data-vat-amount></b></div>
     <div style="height:1px;background:var(--line2)"></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--muted)">Total</span><span style="font-size:30px;font-weight:600" data-sum-total>-</span></div>
-    <?php if (!empty($vatRate) && (float) $vatRate > 0): ?><p class="muted" style="margin:0;font-size:13px">Prices include VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%).</p><?php endif; ?>
+    <?php if (!empty($vatRate) && (float) $vatRate > 0 && ($vatMode ?? 'included') === 'added'): ?><p class="muted" style="margin:0;font-size:13px">VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%) is added to the total.</p><?php elseif (!empty($vatRate) && (float) $vatRate > 0): ?><p class="muted" style="margin:0;font-size:13px">Prices include VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%).</p><?php endif; ?>
     <?php if (!empty($hasTerms)): ?><label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4"><input type="checkbox" name="accept_terms" value="1" required<?= ($old['accept_terms'] ?? '') === '1' ? ' checked' : '' ?> style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span>I have read and accept the <a class="lnk" href="<?= e($base) ?>/terms" target="_blank" rel="noopener">terms and conditions</a>.</span></label><?php endif; ?>
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:15px">
       <legend style="font-size:14px;color:var(--muted);margin-bottom:8px">Pay with</legend>

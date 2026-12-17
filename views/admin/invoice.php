@@ -13,13 +13,26 @@ $unpaid = in_array($inv['status'], ['sent', 'overdue'], true);
 <section class="card section no-print" aria-label="Actions">
   <div class="row">
     <?php if ($unpaid): ?>
-      <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/paid"><?= $csrf->field() ?><input type="hidden" name="back" value="detail"><button class="btn">Mark paid</button></form>
       <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/remind"><?= $csrf->field() ?><button class="btn2">Send reminder</button></form>
-    <?php elseif ($inv['status'] === 'draft'): ?>
+    <?php endif; ?>
+    <?php if ($inv['status'] === 'draft'): ?>
       <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/send"><?= $csrf->field() ?><button class="btn">Send to client</button></form>
     <?php endif; ?>
   </div>
 </section>
+
+<?php if ($payLink !== ''): ?>
+<section class="card section no-print" aria-labelledby="h_pay"><h2 id="h_pay">Receive payment</h2>
+  <p class="sub">The customer can pay this invoice by card or bank through Paystack with no login. Send them this link (WhatsApp, SMS or email).</p>
+  <div class="fld"><label for="pl">Payment link</label><input id="pl" class="field" readonly value="<?= e($payLink) ?>" onfocus="this.select()"></div>
+  <h3 style="font-size:17px;font-weight:600;margin:18px 0 6px">Or record a payment you received</h3>
+  <p class="sub">For a bank transfer, cash or POS payment. The invoice is marked paid, the customer gets a receipt and the service renews.</p>
+  <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/paid" class="row" style="margin-top:8px"><?= $csrf->field() ?><input type="hidden" name="back" value="detail">
+    <select name="method" class="field" aria-label="How was it paid" style="width:auto;height:44px"><option value="transfer">Bank transfer</option><option value="cash">Cash</option><option value="pos">POS</option><option value="other">Other</option></select>
+    <input name="note" class="field" maxlength="40" placeholder="Note or transfer reference (optional)" aria-label="Note" style="width:280px">
+    <button class="btn">Record payment of <?= e(Money::format((int) $inv['total_kobo'])) ?></button></form>
+</section>
+<?php endif; ?>
 
 <?php if ($payments): ?>
 <section class="card section" aria-label="Payments"><h2>Payments</h2>

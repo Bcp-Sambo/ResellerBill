@@ -56,7 +56,7 @@ final class InvoicesController extends BaseController
             'packages' => $db->all('SELECT id, name, price_monthly_kobo, price_yearly_kobo FROM packages WHERE price_monthly_kobo > 0 OR price_yearly_kobo > 0 ORDER BY sort, id'),
             'addons' => $db->all('SELECT * FROM addons ORDER BY active DESC, sort, id'),
             'openForm' => $formError !== '' || $r->input('new') === '1',
-            'scripts' => ['invoice-lines.js'],
+            'scripts' => ['combo.js', 'invoice-lines.js'],
         ], 'invoices', 'Invoices', $status);
     }
 
@@ -161,6 +161,7 @@ final class InvoicesController extends BaseController
             'payments' => $db->all('SELECT * FROM payments WHERE invoice_id = ? ORDER BY id', [$inv['id']]),
             'd' => Invoicing::describe($inv, $this->today()),
             'scripts' => ['print.js'],
+            'payLink' => in_array($inv['status'], ['draft', 'sent', 'overdue'], true) ? (new \ResellerBill\Services\PayLink((string) $this->app->config->get('secret_key', '')))->url((string) $this->app->config->get('app_url', ''), (int) $inv['id']) : '',
             'bank' => (string) $this->app->settings()->get('bank_details', ''),
             'billTo' => ['name' => (string) $inv['client_name'], 'email' => (string) $inv['client_email'], 'phone' => (string) $inv['client_phone'], 'address' => \ResellerBill\Services\ClientDetails::addressText(['address' => $inv['client_address'], 'city' => $inv['client_city'], 'state' => $inv['client_state'], 'country' => $inv['client_country']])],
             'brand' => Invoicing::brand($this->app->settings()),
@@ -178,7 +179,10 @@ final class InvoicesController extends BaseController
         if ($number === '') {
             return Response::html('Page not found', 404);
         }
-        $res = $this->app->payments()->settle($id, 'manual', 'MAN-' . $number . '-' . bin2hex(random_bytes(4)));
+        $methods = ['transfer' => 'Bank transfer', 'cash' => 'Cash', 'pos' => 'POS', 'other' => 'Other'];
+        $how = $methods[$r->input('method')] ?? 'Bank transfer';
+        $note = mb_substr(trim(preg_replace('/\s+/', ' ', $r->input('note'))), 0, 40);
+        $res = $this->app->payments()->settle($id, 'manual', 'MAN-' . $number . '-' . bin2hex(random_bytes(4)) . ' - ' . $how . ($note !== '' ? ' - ' . $note : ''));
         if ($res['changed']) {
             $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.mark_paid', $number, $r->ip());
             Flash::set('ok', "Invoice $number marked as paid and a receipt was emailed.");

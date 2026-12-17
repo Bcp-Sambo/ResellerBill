@@ -15,23 +15,24 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
 <script src="<?= e($base) ?>/assets/theme.js"></script>
 <script src="<?= e($base) ?>/assets/nav-scroll.js" defer></script>
+<script src="<?= e($base) ?>/assets/menu.js" defer></script>
 <?php foreach ($scripts ?? [] as $js): ?><script src="<?= e($base) ?>/assets/<?= e($js) ?>" defer></script><?php endforeach; ?>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="shell">
 <?php $this->include('partials/hills') ?>
-<header class="topbar">
+<header class="topbar" id="topbar">
   <div class="topbar-l">
     <?php $this->include('partials/logo') ?>
-    <nav class="nav" aria-label="Main">
+    <nav class="nav" id="main-nav" aria-label="Main">
       <?php foreach ($nav as [$label, $path, $key]): ?>
         <a href="<?= e($base . $path) ?>"<?= $key === $active ? ' class="on" aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach; ?>
     </nav>
   </div>
   <div class="topbar-r">
-    <?php if ($area === 'admin'): ?><span class="chip info">Admin</span><?php endif; ?>
+    <?php if ($area === 'admin'): ?><span class="chip info admin-chip">Admin</span><?php endif; ?>
     <?php $this->include("partials/theme_toggle") ?>
     <?php if (!empty($guest)): ?><a class="btn2" href="<?= e($base) ?>/login">Log in</a><?php else: ?>
     <form method="post" action="<?= e($base . '/' . $logoutAction) ?>">
@@ -41,6 +42,9 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
       </button>
     </form>
     <?php endif; ?>
+    <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="m-open" d="M4 7h16M4 12h16M4 17h16"/><path class="m-close" d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
   </div>
 </header>
 <main class="page" id="main" tabindex="-1">

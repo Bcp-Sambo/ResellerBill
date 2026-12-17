@@ -31,14 +31,24 @@ final class Invoicing
             }
             $total += $it['qty'] * $it['unit_kobo'];
         }
-        return (int) $this->db->transaction(function (Db $db) use ($d, $total): int {
+        // Optional VAT on top (Settings > VAT): worked out once and stored, so changing the setting later never alters an invoice.
+        $vat = 0;
+        $vatPercent = null;
+        if ((string) $this->db->value("SELECT `value` FROM settings WHERE `key` = 'vat_mode'") === 'added') {
+            $rate = (string) $this->db->value("SELECT `value` FROM settings WHERE `key` = 'vat_rate'");
+            if ((float) $rate > 0) {
+                $vat = (int) round($total * (float) $rate / 100);
+                $vatPercent = $vat > 0 ? $rate : null;
+            }
+        }
+        return (int) $this->db->transaction(function (Db $db) use ($d, $total, $vat, $vatPercent): int {
             $number = $this->nextNumber($db);
             $id = $db->insert(
-                'INSERT INTO invoices (number, client_id, service_id, order_id, status, kind, subtotal_kobo, total_kobo, issued_at, due_date, renewal_for)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO invoices (number, client_id, service_id, order_id, status, kind, subtotal_kobo, vat_kobo, vat_percent, total_kobo, issued_at, due_date, renewal_for)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [
                     $number, $d['client_id'], $d['service_id'] ?? null, $d['order_id'] ?? null, $d['status'], $d['kind'],
-                    $total, $total, $d['status'] === 'sent' ? gmdate('Y-m-d H:i:s') : null, $d['due_date'], $d['renewal_for'] ?? null,
+                    $total, $vat, $vatPercent, $total + $vat, $d['status'] === 'sent' ? gmdate('Y-m-d H:i:s') : null, $d['due_date'], $d['renewal_for'] ?? null,
                 ]
             );
             foreach ($d['items'] as $it) {
@@ -204,10 +214,25 @@ final class Invoicing
             'phone' => (string) $s->get('company_phone', ''),
             'website' => (string) $s->get('company_website', ''),
             'tax_id' => (string) $s->get('company_tax_id', ''),
-            'vat_rate' => (string) $s->get('vat_rate', ''),
+            // Only "included" mode prints a rate here; VAT added on top is stored on each invoice.
+            'vat_rate' => (string) $s->get('vat_mode', 'included') === 'added' ? '' : (string) $s->get('vat_rate', ''),
             'terms' => trim((string) $s->get('invoice_terms', '')),
             'footer' => trim((string) $s->get('invoice_footer', 'Thank you for your business.')),
         ];
+    }
+
+    /**
+     * The VAT to show on an invoice: the amount stored on it when VAT was added on top, otherwise the share inside a
+     * VAT-inclusive total (when the owner enters prices with VAT included).
+     * @param array<string,mixed> $inv invoice row
+     * @return array{vat:int, percent:string, added:bool}
+     */
+    public static function vatInfo(array $inv, string $includedRate): array
+    {
+        if ((int) ($inv['vat_kobo'] ?? 0) > 0) {
+            return ['vat' => (int) $inv['vat_kobo'], 'percent' => (string) $inv['vat_percent'], 'added' => true];
+        }
+        return ['vat' => self::vatIncluded((int) $inv['total_kobo'], $includedRate), 'percent' => $includedRate, 'added' => false];
     }
 
     /** The VAT already inside a VAT-inclusive total, in kobo. Prices are entered with VAT included, so totals never change. */

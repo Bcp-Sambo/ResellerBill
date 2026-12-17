@@ -36,7 +36,10 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
       <?php $input('company_phone', 'Phone number', 'text', 'Shown on invoices and emails.') ?>
       <?php $input('company_website', 'Website', 'text', 'For example https://yourcompany.com') ?>
       <?php $input('company_tax_id', 'Tax ID / RC number', 'text', 'Printed on invoices. Leave empty if you have none.') ?>
-      <?php $input('vat_rate', 'VAT rate (%)', 'text', 'Leave empty if you do not charge VAT. Enter prices with VAT already included; invoices then show how much of the total is VAT. Example: 7.5', 'inputmode="decimal"') ?>
+      <?php $input('vat_rate', 'VAT rate (%)', 'text', 'Optional. Leave empty if you do not charge VAT. Example: 7.5', 'inputmode="decimal"') ?>
+      <div class="fld"><label for="f_vat_mode">How VAT is charged</label>
+        <select class="field" id="f_vat_mode" name="vat_mode"><option value="included"<?= ($v['vat_mode'] ?? 'included') !== 'added' ? ' selected' : '' ?>>Prices already include VAT</option><option value="added"<?= ($v['vat_mode'] ?? '') === 'added' ? ' selected' : '' ?>>Add VAT on top of prices</option></select>
+        <span class="hint">Only used when a VAT rate is set. "On top" adds a VAT line to invoices created from now on; invoices already issued never change.</span></div>
     </div>
     <div class="fld"><label for="f_invoice_terms">Terms and conditions</label>
       <textarea class="field" id="f_invoice_terms" name="invoice_terms" rows="6"><?= e($v['invoice_terms'] ?? '') ?></textarea>

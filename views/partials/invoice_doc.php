@@ -5,7 +5,8 @@ use ResellerBill\Core\Money;
 
 /** @var array $inv  @var array $items  @var array $d  @var array $billTo  @var array $brand  @var string $bank  @var string $logoFile  @var string $base */
 $paid = $inv['status'] === 'paid';
-$vat = ResellerBill\Services\Invoicing::vatIncluded((int) $inv['total_kobo'], $brand['vat_rate']);
+$vi = ResellerBill\Services\Invoicing::vatInfo($inv, $brand['vat_rate']);
+$vat = $vi['vat'];
 $vatOn = $vat > 0;
 ?>
 <article class="card section invoice-doc" aria-label="<?= $paid ? 'Receipt' : 'Invoice' ?> <?= e($inv['number']) ?>">
@@ -30,7 +31,7 @@ $vatOn = $vat > 0;
   </tbody></table></div>
   <?php if ($vatOn): ?>
     <div class="muted" style="display:flex;justify-content:space-between;padding-top:10px"><span>Subtotal</span><span><?= e(Money::format((int) $inv['total_kobo'] - $vat)) ?></span></div>
-    <div class="muted" style="display:flex;justify-content:space-between;padding-top:4px"><span>VAT <?= e(rtrim(rtrim($brand['vat_rate'], '0'), '.')) ?>% (included in the total)</span><span><?= e(Money::format($vat)) ?></span></div>
+    <div class="muted" style="display:flex;justify-content:space-between;padding-top:4px"><span>VAT <?= e(rtrim(rtrim($vi['percent'], '0'), '.')) ?>%<?= $vi['added'] ? '' : ' (included in the total)' ?></span><span><?= e(Money::format($vat)) ?></span></div>
   <?php endif; ?>
   <div class="inv-total"><span>Total</span><span><?= e(Money::format((int) $inv['total_kobo'])) ?></span></div>
   <?php if ($paid): ?>

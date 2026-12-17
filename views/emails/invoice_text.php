@@ -23,7 +23,7 @@ Invoice <?= $inv['number'] ?> from <?= $company ?> was due on <?= Format::date($
 <?php $term = ResellerBill\Services\Invoicing::termText($it['period_start'] ?? null, $it['period_end'] ?? null); if ($term !== ''): ?>  <?= $term ?>
 <?php endif; ?>
 <?php endforeach; ?>
-<?php if (!empty($vat)): ?>Includes VAT (<?= rtrim(rtrim($vatRate, '0'), '.') ?>%): <?= Money::format($vat) ?>
+<?php if (!empty($vat)): ?><?= !empty($vatAdded) ? 'VAT' : 'Includes VAT' ?> (<?= rtrim(rtrim($vatRate, '0'), '.') ?>%): <?= Money::format($vat) ?>
 <?php endif; ?>Total: <?= Money::format((int) $inv['total_kobo']) ?>
 
 

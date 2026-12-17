@@ -45,7 +45,7 @@ $active = $s['status'] === 'active';
   <?php else: ?><p class="sub">None yet. Recurring add-ons, such as managed hosting, are added to every renewal invoice of this service.</p><?php endif; ?>
   <?php if ($catalog): ?>
   <form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/addons" class="row" style="margin-top:12px" data-addon-add><?= $csrf->field() ?>
-    <select name="addon_id" class="field" aria-label="Add-on service" style="height:44px;width:auto;min-width:220px" required>
+    <select name="addon_id" class="field" data-search aria-label="Add-on service" style="height:44px;width:auto;min-width:220px" required>
       <option value="">Add a service…</option>
       <?php foreach ($catalog as $c): $cp = ResellerBill\Services\Addons::priceFor($c, (string) $s['cycle']); ?><option value="<?= (int) $c['id'] ?>" data-price="<?= e($cp ? Money::plain($cp) : '') ?>"><?= e($c['name']) ?><?= $cp ? ' (' . e(Money::format($cp)) . ')' : '' ?></option><?php endforeach; ?>
     </select>

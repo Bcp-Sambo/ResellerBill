@@ -19,10 +19,15 @@ First release.
 - Customers can set a password (only after their email is verified by a link), register themselves, and manage details on an Account page. Signed pay links let a customer pay one invoice without logging in; "Pay all unpaid" settles several at once.
 - Optional late fee (a percentage, applied once to an overdue renewal or manual invoice, waived if the customer paid the earlier amount in time); default invoice footer; a setup-failed email to the admin.
 - Official ResellerBill logo, white logo for dark mode and favicon are the defaults until you upload your own.
+- Admin can add clients and add services by hand (a hosting account that already exists on WHM, checked there when WHM is connected), and search services by domain, username or client.
+- Search-as-you-type pickers for clients, packages and add-on services (on the invoice popup, add-service and service pages).
+- Record a payment on any unpaid or draft invoice (bank transfer, cash, POS, other, with a note), and a copy-able payment link on the invoice page.
+- Optional VAT: leave the rate empty for none, or choose whether prices already include VAT or VAT is added on top. VAT on top is stored per invoice and shown on the order page, invoice, PDF and emails.
+- A proper phone menu (hamburger) for the admin area and the customer portal.
 - Scheduler with a real cron job plus a lazy-cron fallback and a visible "last ran" indicator.
 - Invoice lines show the hosting period they pay for; VAT shown as an included amount; first invoice email and receipts carry a PDF copy (needs SMTP).
 - Order form collects phone, billing address and a terms checkbox (recorded with the order); shown on invoices and the client page.
 - Logo, dark-mode logo, favicon, company details, terms and conditions page, email previews, floating menu.
 - WHM check that reports differences and never changes anything on its own.
 
-Not in 1.0: Flutterwave, support tickets (planned for 1.1), domain registration, VAT added on top of prices, partial payments.
+Not in 1.0: Flutterwave, support tickets (planned for 1.1), domain registration, partial payments.

@@ -65,7 +65,8 @@ Why: invoices, reminders, suspensions and retries all run from this job. If you 
 
   ![Catalog](docs/images/8-catalog.png)
 - **Services:** suspend or unsuspend by hand, and switch auto-suspend off for a customer you trust. A hand suspension is never undone automatically.
-- **Clients:** search and open a client to see their services, invoices and orders; edit their details.
+- **Clients:** search, add a client by hand, open one to see their services, invoices and orders; edit their details.
+- **Services:** search by domain, cPanel username or client; **Add a service** records an account that already exists on WHM for a client. To receive money for an invoice, open it: copy the payment link for the customer, or record a bank transfer, cash or POS payment.
 
 ### Customer accounts
 
@@ -84,7 +85,7 @@ Upload the new zip over the old files (do **not** delete `config.php`). Database
 
 ## Not in 1.0
 
-Flutterwave, support tickets (planned 1.1), domain registration, VAT added on top of prices, and partial payments.
+Flutterwave, support tickets (planned 1.1), domain registration and partial payments.
 
 ## Development
 
