@@ -34,7 +34,9 @@ final class SettingsController extends BaseController
         return $this->page($r, 'admin/settings', [
             'v' => $values,
             'errors' => $errors,
-            'saved' => ['whm_token' => $s->isSet('whm_token'), 'smtp_password' => $s->isSet('smtp_password')],
+            'saved' => ['whm_token' => $s->isSet('whm_token'), 'smtp_password' => $s->isSet('smtp_password'), 'paystack_secret_key' => $s->isSet('paystack_secret_key')],
+            'paystackMode' => str_starts_with((string) $s->get('paystack_secret_key', ''), 'sk_live_') ? 'live' : ($s->isSet('paystack_secret_key') ? 'test' : ''),
+            'webhookBase' => $appUrl,
             'timezones' => timezone_identifiers_list(),
             'cronUrl' => '*/5 * * * * curl -fsS "' . $appUrl . '/cron.php?key=' . $secret . '" >/dev/null',
             'cronCli' => '*/5 * * * * php ' . $this->app->root . '/public/cron.php >/dev/null 2>&1',
@@ -98,6 +100,23 @@ final class SettingsController extends BaseController
             return $this->testResult($r, true, "Connected to WHM. Found $n account" . ($n === 1 ? '' : 's') . '.');
         } catch (\Throwable $e) {
             return $this->testResult($r, false, Installer::explainWhmError($e->getMessage()));
+        }
+    }
+
+    public function testPaystack(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $gw = $this->app->gateway('paystack');
+        if ($gw === null) {
+            return $this->testResult($r, false, 'Save your Paystack secret key first.');
+        }
+        try {
+            $gw->ping();
+            return $this->testResult($r, true, 'Connected to Paystack (' . ($gw->isTestKey() ? 'test' : 'LIVE') . ' mode).');
+        } catch (\Throwable $e) {
+            return $this->testResult($r, false, $e->getMessage());
         }
     }
 

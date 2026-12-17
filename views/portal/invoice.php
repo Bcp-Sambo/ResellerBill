@@ -23,6 +23,9 @@ $paid = $inv['status'] === 'paid';
 <?php if (!$paid): ?>
 <section class="card section">
   <h2>How to pay</h2>
+  <?php if (!empty($canPay)): ?>
+    <form method="post" action="<?= e($base) ?>/portal/invoices/<?= (int) $inv['id'] ?>/pay" class="row" style="margin:0 0 16px"><?= $csrf->field() ?><button class="btn">Pay <?= e(Money::format((int) $inv['total_kobo'])) ?> now</button></form>
+  <?php endif; ?>
   <?php if ($bank !== ''): ?>
     <p class="sub">Pay by bank transfer, using <b><?= e($inv['number']) ?></b> as the reference. We confirm your payment after we receive it.</p>
     <p style="white-space:pre-line"><?= e($bank) ?></p>

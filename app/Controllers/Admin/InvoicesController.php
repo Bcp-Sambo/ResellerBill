@@ -130,10 +130,9 @@ final class InvoicesController extends BaseController
         if ($number === '') {
             return Response::html('Page not found', 404);
         }
-        $res = $this->app->invoicing()->markPaid($id, 'manual', 'MAN-' . $number . '-' . bin2hex(random_bytes(4)));
+        $res = $this->app->payments()->settle($id, 'manual', 'MAN-' . $number . '-' . bin2hex(random_bytes(4)));
         if ($res['changed']) {
             $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.mark_paid', $number, $r->ip());
-            $this->app->invoiceMailer()->sendReceipt($id);
             Flash::set('ok', "Invoice $number marked as paid and a receipt was emailed.");
         } else {
             Flash::set('warn', match ($res['reason']) {

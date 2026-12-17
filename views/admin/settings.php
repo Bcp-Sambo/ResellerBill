@@ -58,6 +58,19 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
     </div>
   </section>
 
+  <section class="card section" aria-labelledby="h_pay">
+    <h2 id="h_pay">Online payments (Paystack)</h2>
+    <p class="sub">Customers pay invoices and orders by card, bank or USSD. Use your <b>test</b> key while trying things out, then switch to the live key.</p>
+    <div class="grid2">
+      <?php $secret('paystack_secret_key', 'Paystack secret key', 'Starts with sk_test_ or sk_live_. Stored encrypted and never shown again.') ?>
+    </div>
+    <?php if (isset($errors['paystack_secret_key'])): ?><p class="alert bad" role="alert"><?= e($errors['paystack_secret_key']) ?></p><?php endif; ?>
+    <?php if ($paystackMode): ?><p class="muted">Mode: <span class="chip <?= $paystackMode === 'live' ? 'ok' : 'warn' ?>"><?= $paystackMode === 'live' ? 'Live: real money' : 'Test mode: no real money' ?></span></p><?php endif; ?>
+    <div class="fld"><label for="wh_url">Webhook URL</label>
+      <input class="field" id="wh_url" readonly value="<?= e($webhookBase) ?>/webhooks/paystack" onclick="this.select()">
+      <span class="hint">In Paystack > Settings > API Keys &amp; Webhooks, paste this as your Webhook URL. It confirms payments even if a customer closes their browser. It only works on a public https address.</span>
+    </div>
+  </section>
   <section class="card section" aria-labelledby="h_smtp">
     <h2 id="h_smtp">Email (SMTP)</h2>
     <p class="sub">Leave the host empty to use your server's built-in mail, which is less reliable.</p>
@@ -86,6 +99,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
   <p class="sub">Save first, then test. These use the saved values.</p>
   <div class="row" style="margin-top:0">
     <form method="post" action="<?= e($base) ?>/admin/settings/test-email" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Send test email to me</button></form>
+    <form method="post" action="<?= e($base) ?>/admin/settings/test-paystack" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test Paystack key</button></form>
     <form method="post" action="<?= e($base) ?>/admin/settings/test-whm" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test WHM connection</button></form>
   </div>
   <div class="status" data-status-shared hidden role="status" aria-live="polite"></div>

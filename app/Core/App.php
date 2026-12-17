@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace ResellerBill\Core;
 
+use ResellerBill\Gateways\CurlGatewayHttp;
+use ResellerBill\Gateways\Gateway;
+use ResellerBill\Gateways\Paystack;
 use ResellerBill\Models\Settings;
 use ResellerBill\Services\Audit;
 use ResellerBill\Services\InvoiceMailer;
 use ResellerBill\Services\Invoicing;
 use ResellerBill\Services\Mailer;
+use ResellerBill\Services\OrderMailer;
+use ResellerBill\Services\Orders;
+use ResellerBill\Services\PaymentProcessor;
+use ResellerBill\Services\Provisioner;
 use ResellerBill\Services\RenewalInvoices;
 use ResellerBill\Services\Scheduler;
 use ResellerBill\Whm\CurlHttp;
@@ -79,6 +86,43 @@ final class App
         return new InvoiceMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''));
     }
 
+    /** A payment provider, or null while its key is not saved in Settings. */
+    public function gateway(string $name): ?Gateway
+    {
+        if ($name === 'paystack') {
+            $key = (string) $this->settings()->get('paystack_secret_key', '');
+            return $key === '' ? null : new Paystack($key, new CurlGatewayHttp(20));
+        }
+        return null;
+    }
+
+    private function timezone(): string
+    {
+        return (string) $this->settings()->get('timezone', 'Africa/Lagos');
+    }
+
+    public function orderMailer(): OrderMailer
+    {
+        return new OrderMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''));
+    }
+
+    public function provisioner(): Provisioner
+    {
+        $om = $this->orderMailer();
+        return new Provisioner($this->db(), fn() => $this->whm(), $this->timezone(), fn(int $id) => $om->sendWelcome($id), fn(int $id) => $om->alertAdminSetupFailed($id));
+    }
+
+    public function orders(): Orders
+    {
+        return new Orders($this->db(), $this->invoicing(), $this->timezone());
+    }
+
+    public function payments(): PaymentProcessor
+    {
+        $mailer = $this->invoiceMailer();
+        return new PaymentProcessor($this->db(), $this->invoicing(), $this->provisioner(), fn(string $n) => $this->gateway($n), $this->audit(), fn(int $id) => $mailer->sendReceipt($id));
+    }
+
     /** The scheduler with every job registered. Later milestones add their jobs here. */
     public function scheduler(): Scheduler
     {
@@ -87,6 +131,7 @@ final class App
         $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
         return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [
             'renewal_invoices' => fn() => $renewals->run(\ResellerBill\Core\Format::today($tz())),
+            'provision_retries' => fn() => 'orders retried: ' . $this->provisioner()->runDue(),
         ]);
     }
 }

@@ -127,6 +127,9 @@ final class Invoicing
                         $db->run('UPDATE services SET next_due_date = ? WHERE id = ?', [Format::addCycle($svc['next_due_date'], $svc['cycle']), $svc['id']]);
                     }
                 }
+                if ($inv['order_id'] !== null) {
+                    $db->run("UPDATE orders SET status = 'paid' WHERE id = ? AND status = 'pending_payment'", [$inv['order_id']]);
+                }
                 return ['changed' => true, 'reason' => 'paid'];
             });
         } catch (\PDOException $e) {

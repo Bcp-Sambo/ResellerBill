@@ -31,12 +31,14 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
   <div class="topbar-r">
     <?php if ($area === 'admin'): ?><span class="chip info">Admin</span><?php endif; ?>
     <?php $this->include("partials/theme_toggle") ?>
+    <?php if (!empty($guest)): ?><a class="btn2" href="<?= e($base) ?>/login">Log in</a><?php else: ?>
     <form method="post" action="<?= e($base . '/' . $logoutAction) ?>">
       <?= $csrf->field() ?>
       <button class="avatar" aria-label="Sign out <?= e($userName) ?>" title="Sign out">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
       </button>
     </form>
+    <?php endif; ?>
   </div>
 </header>
 <main class="page">

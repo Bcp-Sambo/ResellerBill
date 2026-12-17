@@ -63,4 +63,10 @@ final class Format
         $d = (int) round($seconds / 86400);
         return $d . ' day' . ($d === 1 ? '' : 's');
     }
+
+    /** Disk size from megabytes: 512 MB, 10 GB. */
+    public static function size(int $mb): string
+    {
+        return $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1), '0'), '.') . ' GB' : $mb . ' MB';
+    }
 }

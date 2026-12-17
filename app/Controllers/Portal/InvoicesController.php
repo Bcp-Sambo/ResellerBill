@@ -40,6 +40,7 @@ final class InvoicesController extends BaseController
         return $this->page($r, 'portal/invoice', $found + [
             'd' => Invoicing::describe($found['invoice'], $today),
             'bank' => (string) $this->app->settings()->get('bank_details', ''),
+            'canPay' => $this->app->gateway('paystack') !== null,
             'companyName' => (string) $this->app->settings()->get('company_name', ''),
         ], 'invoices', $found['invoice']['number']);
     }

@@ -15,7 +15,7 @@ final class SettingsValidator
         'whm_host' => 190, 'whm_user' => 100,
         'smtp_host' => 190, 'smtp_user' => 190, 'mail_from_email' => 190, 'mail_from_name' => 120,
     ];
-    public const SECRET = ['whm_token', 'smtp_password'];
+    public const SECRET = ['whm_token', 'smtp_password', 'paystack_secret_key'];
 
     /**
      * @param array<string,mixed> $in raw POST
@@ -81,6 +81,10 @@ final class SettingsValidator
         $v['smtp_port'] = $port;
         $sec = isset($in['smtp_secure']) && is_string($in['smtp_secure']) ? $in['smtp_secure'] : 'ssl';
         $v['smtp_secure'] = in_array($sec, ['ssl', 'tls', 'none'], true) ? $sec : 'ssl';
+
+        if (isset($v['paystack_secret_key']) && !preg_match('/^sk_(test|live)_[A-Za-z0-9]{8,}$/', $v['paystack_secret_key'])) {
+            $err['paystack_secret_key'] = 'A Paystack secret key starts with sk_test_ or sk_live_. Copy it from Paystack > Settings > API Keys.';
+        }
 
         $v['whm_host'] = Installer::cleanHost($v['whm_host']);
         return ['values' => $v, 'errors' => $err];

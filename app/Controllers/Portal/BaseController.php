@@ -16,6 +16,7 @@ abstract class BaseController
     private const NAV = [
         ['Dashboard', '/portal', 'dashboard'],
         ['Invoices', '/portal/invoices', 'invoices'],
+        ['Order a service', '/order', 'order'],
     ];
 
     public function __construct(protected App $app) {}
@@ -56,7 +57,8 @@ abstract class BaseController
             'base' => $r->basePath,
             'csrf' => $this->csrf(),
             'area' => 'portal',
-            'nav' => self::NAV,
+            'nav' => $client === null ? [['Order a service', '/order', 'order']] : self::NAV,
+            'guest' => $client === null,
             'active' => $active,
             'title' => $title,
             'userName' => $client['name'] ?? '',
