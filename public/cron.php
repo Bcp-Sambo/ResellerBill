@@ -33,6 +33,10 @@ try {
             exit(1);
         }
     }
+    $migrator = new \ResellerBill\Core\Migrator($app->db(), $root . '/migrations');
+    if ($migrator->hasPending()) {
+        $migrator->run();
+    }
     $res = $app->scheduler()->run();
     echo $res['ran'] ? "ok\n" : "skipped: another run is in progress\n";
     foreach ($res['results'] as $job => $out) {

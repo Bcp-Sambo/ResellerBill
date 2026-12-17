@@ -5,6 +5,7 @@ declare(strict_types=1);
 use ResellerBill\Core\App;
 use ResellerBill\Core\Config;
 use ResellerBill\Core\ErrorHandler;
+use ResellerBill\Core\Migrator;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
 use ResellerBill\Core\Router;
@@ -23,6 +24,12 @@ if (!Installer::isInstalled($root)) {
 }
 
 $app = new App($root, Config::load($root . '/config.php'));
+
+// After uploading a new version, apply any new database migrations automatically (they are all idempotent).
+$migrator = new Migrator($app->db(), $root . '/migrations');
+if ($migrator->hasPending()) {
+    $migrator->run();
+}
 
 // Admin and customer areas use different session cookies.
 if ($request->path === '/admin' || str_starts_with($request->path, '/admin/')) {

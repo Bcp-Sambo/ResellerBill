@@ -9,6 +9,22 @@ final class Migrator
 {
     public function __construct(private Db $db, private string $dir) {}
 
+    /** True if some migration file has not been applied yet. Cheap enough to check on every request. */
+    public function hasPending(): bool
+    {
+        try {
+            $done = array_column($this->db->all('SELECT name FROM migrations'), 'name');
+        } catch (\PDOException) {
+            return true; // migrations table missing
+        }
+        foreach (glob($this->dir . '/*.sql') ?: [] as $file) {
+            if (!in_array(basename($file), $done, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** @return string[] names of migrations applied by this call */
     public function run(): array
     {
@@ -25,7 +41,7 @@ final class Migrator
             foreach (self::splitStatements((string) file_get_contents($file)) as $sql) {
                 $this->db->run($sql);
             }
-            $this->db->run('INSERT INTO migrations (name) VALUES (?)', [$name]);
+            $this->db->run('INSERT IGNORE INTO migrations (name) VALUES (?)', [$name]);
             $applied[] = $name;
         }
         return $applied;
