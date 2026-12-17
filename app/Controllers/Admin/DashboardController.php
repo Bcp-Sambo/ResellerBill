@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace ResellerBill\Controllers\Admin;
 
+use ResellerBill\Core\Format;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
+use ResellerBill\Services\Scheduler;
+use ResellerBill\Services\Stats;
 
 final class DashboardController extends BaseController
 {
@@ -16,15 +19,28 @@ final class DashboardController extends BaseController
         }
         $s = $this->app->settings();
         $db = $this->app->db();
+        $today = Format::today((string) $s->get('timezone', 'Africa/Lagos'));
+        $stats = new Stats($db);
+        $overdue = $stats->overdue($today);
+        $whmReady = $s->get('whm_host', '') !== '' && $s->isSet('whm_token');
+        $paystackReady = $this->app->gateway('paystack') !== null;
+        $smtpReady = $s->get('smtp_host', '') !== '';
         return $this->page($r, 'admin/dashboard', [
-            'failedOrders' => $db->all("SELECT o.id, o.domain, o.last_error, o.provision_attempts, o.next_retry_at, c.email FROM orders o JOIN clients c ON c.id = o.client_id WHERE o.status = 'failed' AND o.service_id IS NULL ORDER BY o.id DESC LIMIT 20"),
-            'paymentFlags' => $db->all("SELECT w.reference, w.result, w.created_at FROM webhook_events w WHERE w.result IN ('amount_mismatch') AND w.created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY ORDER BY w.id DESC LIMIT 10"),
+            'scheduler' => Scheduler::status($s),
+            'today' => $today,
+            'mrr' => $stats->mrrKobo(),
+            'activeCount' => $stats->activeServices(),
+            'newThisMonth' => $stats->newServicesThisMonth($today),
+            'overdue' => $overdue,
+            'failures' => $stats->setupFailures(),
+            'revenue' => $stats->revenueByMonth($today, 12),
+            'status' => $stats->serviceStatus($today),
+            'orders' => $stats->recentOrders(5),
+            'overdueInvoices' => $stats->overdueInvoices($today, 6),
+            'paymentFlags' => $db->all("SELECT reference, created_at FROM webhook_events WHERE result = 'amount_mismatch' AND created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY ORDER BY id DESC LIMIT 10"),
             'drift' => $this->app->drift()->report(),
-            'suspendedCount' => (int) $db->value("SELECT COUNT(*) FROM services WHERE status = 'suspended'"),
-            'paystackReady' => $this->app->gateway('paystack') !== null,
-            'whmReady' => $s->get('whm_host', '') !== '' && $s->isSet('whm_token'),
-            'smtpReady' => $s->get('smtp_host', '') !== '',
-            'scheduler' => \ResellerBill\Services\Scheduler::status($s),
+            'setup' => ['whm' => $whmReady, 'paystack' => $paystackReady, 'smtp' => $smtpReady],
+            'setupDone' => $whmReady && $paystackReady && $smtpReady,
         ], 'dashboard', 'Dashboard');
     }
 }

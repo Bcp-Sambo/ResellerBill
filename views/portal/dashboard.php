@@ -35,7 +35,7 @@ $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" view
   </div>
 
   <?php if (!$cards): ?>
-    <div class="card section"><p><?= $counts['all'] === 0 ? 'You have no hosting services yet.' : 'No services match this filter.' ?></p></div>
+    <div class="card section"><p><?= $counts['all'] === 0 ? 'You have no hosting services yet. <a class="lnk" href="' . e($base) . '/order">Order your first one</a>.' : 'No services match this filter.' ?></p></div>
   <?php endif; ?>
 
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
