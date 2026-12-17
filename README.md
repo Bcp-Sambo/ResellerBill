@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/readme-banner.jpg" alt="ResellerBill: billing for hosting resellers. Simple. Open source." width="100%"></p>
+
 # ResellerBill
 
 A small, free billing and automation system for web-hosting resellers who run WHM/cPanel and sell in Naira.
@@ -7,6 +9,28 @@ Customers order and pay online (Paystack). The account is created on WHM automat
 - Plain PHP 8.1+ and MySQL. No framework, no Composer. Upload a zip, open `/install`.
 - Money is stored as whole kobo, never decimals. Currency is NGN only.
 - Licensed AGPL-3.0-or-later.
+
+## Screenshots
+
+| Admin dashboard | Invoices and the New invoice popup |
+|---|---|
+| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![New invoice popup](docs/screenshots/admin-new-invoice.png) |
+
+| Catalog: packages and add-on services | Customer portal |
+|---|---|
+| ![Catalog](docs/screenshots/admin-catalog.png) | ![Customer portal](docs/screenshots/portal-dashboard.png) |
+
+| Order page | Import from WHM |
+|---|---|
+| ![Order page](docs/screenshots/portal-order.png) | ![Import](docs/screenshots/admin-import.png) |
+
+| Phone menu | Phone: new invoice | Phone: customer portal |
+|---|---|---|
+| ![Phone menu](docs/screenshots/mobile-menu.png) | ![Phone new invoice](docs/screenshots/mobile-new-invoice.png) | ![Phone portal](docs/screenshots/mobile-portal.png) |
+
+More: [clients](docs/screenshots/admin-clients.png), [client page](docs/screenshots/admin-client.png), [services](docs/screenshots/admin-services.png), [service page](docs/screenshots/admin-service.png), [invoice](docs/screenshots/admin-invoice.png), [add-on services](docs/screenshots/admin-addons.png), [settings](docs/screenshots/admin-settings.png), [dark mode admin](docs/screenshots/admin-dashboard-dark.png), [dark mode portal](docs/screenshots/portal-dashboard-dark.png), [customer invoices](docs/screenshots/portal-invoices.png), [customer account](docs/screenshots/portal-account.png), [customer login](docs/screenshots/portal-login.png), [admin login](docs/screenshots/admin-login.png).
+
+The screenshots use made-up demo data.
 
 ## What you need
 
@@ -59,11 +83,7 @@ Why: invoices, reminders, suspensions and retries all run from this job. If you 
 - **Dashboard:** recurring revenue, active services, overdue invoices, setup failures, a 12-month revenue chart and a service status chart. If an order was paid but WHM refused to create the account, it appears under *Recent orders* with the reason and a **Retry setup** button.
 - **Invoices:** filter, mark paid (for bank transfers), remind. **New invoice** opens a popup: choose a client and due date, then add as many line items as you need. A line can be filled from a package or an add-on service.
 
-  ![Invoices](docs/images/6-admin-invoices.png)
-  ![New invoice popup](docs/images/7-new-invoice-popup.png)
 - **Catalog:** hosting packages and add-on services. Changing a package price affects new orders; tick *move accounts on the standard price* to change existing customers from their next renewal invoice. A customer with a special price keeps it. A single customer's price and add-ons are edited on their service page.
-
-  ![Catalog](docs/images/8-catalog.png)
 - **Services:** suspend or unsuspend by hand, and switch auto-suspend off for a customer you trust. A hand suspension is never undone automatically.
 - **Clients:** search, add a client by hand, open one to see their services, invoices and orders; edit their details.
 - **Services:** search by domain, cPanel username or client; **Add a service** records an account that already exists on WHM for a client. To receive money for an invoice, open it: copy the payment link for the customer, or record a bank transfer, cash or POS payment.
