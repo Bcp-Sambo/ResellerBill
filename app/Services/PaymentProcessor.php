@@ -39,6 +39,33 @@ final class PaymentProcessor
     }
 
     /**
+     * One checkout for every unpaid invoice a client has ("Pay all unpaid"). Returns the provider URL.
+     * @throws GatewayException|\InvalidArgumentException
+     */
+    public function startBundleCheckout(string $gatewayName, int $clientId, string $callbackUrl): string
+    {
+        $gw = ($this->gateways)($gatewayName);
+        if ($gw === null) {
+            throw new \InvalidArgumentException('This payment method is not available.');
+        }
+        $rows = $this->db->all("SELECT id, total_kobo FROM invoices WHERE client_id = ? AND status IN ('sent', 'overdue') AND total_kobo > 0 ORDER BY due_date, id", [$clientId]);
+        if (count($rows) < 1) {
+            throw new \InvalidArgumentException('There is nothing to pay.');
+        }
+        $total = array_sum(array_map(fn($r) => (int) $r['total_kobo'], $rows));
+        $email = (string) $this->db->value('SELECT email FROM clients WHERE id = ?', [$clientId]);
+        $reference = 'RB-B' . $clientId . '-' . bin2hex(random_bytes(6));
+        $url = $gw->initialize($reference, $total, $email, $callbackUrl);
+        $this->db->transaction(function (Db $db) use ($rows, $gatewayName, $reference, $total): void {
+            $attemptId = $db->insert('INSERT INTO payment_attempts (invoice_id, gateway, reference, amount_kobo) VALUES (?, ?, ?, ?)', [$rows[0]['id'], $gatewayName, $reference, $total]);
+            foreach ($rows as $r) {
+                $db->run('INSERT INTO payment_attempt_items (attempt_id, invoice_id, amount_kobo) VALUES (?, ?, ?)', [$attemptId, $r['id'], $r['total_kobo']]);
+            }
+        });
+        return $url;
+    }
+
+    /**
      * @return array{http:int, result:string}
      */
     public function handleWebhook(string $gatewayName, string $rawBody, string $signature): array
@@ -85,6 +112,10 @@ final class PaymentProcessor
         if (!$v['paid']) {
             return 'not_paid';
         }
+        $items = $this->db->all('SELECT * FROM payment_attempt_items WHERE attempt_id = ?', [$attempt['id']]);
+        if ($items) {
+            return $this->confirmBundle($gatewayName, $reference, $attempt, $items, $v);
+        }
         $invoiceId = (int) $attempt['invoice_id'];
         $inv = $this->db->one('SELECT total_kobo FROM invoices WHERE id = ?', [$invoiceId]);
         if ($inv === null || $v['reference'] !== $reference || $v['currency'] !== 'NGN'
@@ -99,6 +130,36 @@ final class PaymentProcessor
             return 'already_paid';
         }
         return $res['reason'] === 'paid' ? 'paid' : $res['reason'];
+    }
+
+    /**
+     * A "pay all" checkout: the money must equal what we asked for. Each invoice is settled on its own,
+     * and one that was paid some other way in the meantime is flagged for the admin instead of being paid twice.
+     * @param array<string,mixed> $attempt @param array<int,array<string,mixed>> $items @param array<string,mixed> $v
+     */
+    private function confirmBundle(string $gatewayName, string $reference, array $attempt, array $items, array $v): string
+    {
+        $sum = array_sum(array_map(fn($i) => (int) $i['amount_kobo'], $items));
+        if ($v['reference'] !== $reference || $v['currency'] !== 'NGN' || $v['amount_kobo'] !== (int) $attempt['amount_kobo'] || $v['amount_kobo'] !== $sum) {
+            $this->audit->log('system', null, 'payment.amount_mismatch', $reference, '', ['paid_kobo' => $v['amount_kobo'], 'currency' => $v['currency'], 'expected_kobo' => $sum]);
+            return 'amount_mismatch';
+        }
+        $paid = 0;
+        foreach ($items as $i) {
+            $invoiceId = (int) $i['invoice_id'];
+            $cur = $this->db->one('SELECT total_kobo FROM invoices WHERE id = ?', [$invoiceId]);
+            if ($cur === null || (int) $cur['total_kobo'] !== (int) $i['amount_kobo']) {
+                $this->audit->log('system', null, 'payment.amount_mismatch', $reference, '', ['invoice_id' => $invoiceId]);
+                continue;
+            }
+            $res = $this->settle($invoiceId, $gatewayName, $reference . '/' . $invoiceId, $v['raw']);
+            if ($res['reason'] === 'paid') {
+                $paid++;
+            } elseif ($res['reason'] === 'already_paid') {
+                $this->audit->log('system', null, 'payment.paid_twice', $reference, '', ['invoice_id' => $invoiceId]);
+            }
+        }
+        return $paid > 0 ? 'paid' : 'already_paid';
     }
 
     /**

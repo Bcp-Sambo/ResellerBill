@@ -201,6 +201,7 @@ final class Invoicing
             'tax_id' => (string) $s->get('company_tax_id', ''),
             'vat_rate' => (string) $s->get('vat_rate', ''),
             'terms' => trim((string) $s->get('invoice_terms', '')),
+            'footer' => trim((string) $s->get('invoice_footer', 'Thank you for your business.')),
         ];
     }
 

@@ -20,6 +20,7 @@ final class EmailsController extends BaseController
         'login_link' => ['Login link', 'When a customer asks for a login link.'],
         'suspended' => ['Suspension notice', 'When a service is suspended for non-payment.'],
         'restored' => ['Service restored', 'When a suspended service is switched back on.'],
+        'setup_failed' => ['Setup failed (to you)', 'When a paid order could not be set up on WHM. Goes to your support email.'],
     ];
 
     public function index(Request $r): Response
@@ -48,7 +49,7 @@ final class EmailsController extends BaseController
             'billTo' => "12 Allen Avenue, Ikeja\nLagos, Lagos\nNigeria",
             'items' => [['description' => 'Business hosting, yearly (adaezestyle.ng)', 'qty' => 1, 'unit_kobo' => 2400000] + \ResellerBill\Services\Invoicing::period(date('Y-m-d', strtotime('+7 days')), 'yearly'), ['description' => 'SSL certificate', 'qty' => 1, 'unit_kobo' => 100000]],
             'vatRate' => (string) $s->get('vat_rate', ''), 'vat' => \ResellerBill\Services\Invoicing::vatIncluded(2500000, (string) $s->get('vat_rate', '')), 'hasPdf' => in_array($key, ['invoice', 'receipt'], true),
-            'company' => $company, 'bank' => (string) $s->get('bank_details', ''), 'link' => $base . '/portal/invoices/1', 'kind' => $key, 'suspendOn' => date('Y-m-d', strtotime('+4 days')),
+            'company' => $company, 'bank' => (string) $s->get('bank_details', ''), 'link' => $base . '/portal/invoices/1', 'payLink' => $base . '/pay/1/0123456789abcdef0123456789abcdef', 'kind' => $key, 'suspendOn' => date('Y-m-d', strtotime('+4 days')),
         ];
         if ($key === 'overdue') {
             $invoice['inv']['due_date'] = date('Y-m-d', strtotime('-1 day'));
@@ -56,6 +57,7 @@ final class EmailsController extends BaseController
         $invoice['inv']['paid_at'] = date('Y-m-d H:i:s');
         $data = match ($key) {
             'welcome' => ['o' => ['name' => 'Adaeze Okonkwo', 'domain' => 'adaezestyle.ng', 'cpanel_user' => 'adaezest'], 'company' => $company, 'link' => $base . '/login'],
+            'setup_failed' => ['o' => ['domain' => 'adaezestyle.ng', 'email' => 'ada@example.com', 'provision_attempts' => 2, 'last_error' => 'Package "Starter" does not exist on this server.'], 'link' => $base . '/admin'],
             'login_link' => ['name' => 'Adaeze Okonkwo', 'link' => $base . '/login/verify?token=EXAMPLE', 'company' => $company],
             'suspended', 'restored' => ['s' => ['name' => 'Adaeze Okonkwo', 'domain' => 'adaezestyle.ng'], 'inv' => ['number' => 'INV-0042', 'total_kobo' => 2500000], 'company' => $company, 'link' => $base . '/portal/invoices/1'],
             default => $invoice,

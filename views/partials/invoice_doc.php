@@ -44,4 +44,5 @@ $vatOn = $vat > 0;
     <div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--line)"><b style="font-size:14px">Terms and conditions</b>
       <p class="muted" style="white-space:pre-line;font-size:13px;margin:4px 0 0"><?= e($brand['terms']) ?></p></div>
   <?php endif; ?>
+  <?php if (!empty($brand['footer'])): ?><p class="muted" style="text-align:center;margin:22px 0 0;font-size:13px"><?= e($brand['footer']) ?></p><?php endif; ?>
 </article>

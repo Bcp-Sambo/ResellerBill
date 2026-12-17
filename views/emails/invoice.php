@@ -22,7 +22,8 @@ use ResellerBill\Core\Money;
 <?php if (!empty($vat)): ?><tr><td style="padding:8px 0;color:#5B6478">Includes VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%)</td><td style="padding:8px 0;text-align:right;color:#5B6478"><?= e(Money::format($vat)) ?></td></tr><?php endif; ?>
 <tr><td style="padding:10px 0"><b>Total</b></td><td style="padding:10px 0;text-align:right"><b><?= e(Money::format((int) $inv['total_kobo'])) ?></b></td></tr>
 </table>
-<p><a href="<?= e($link) ?>" style="display:inline-block;background:#3344DD;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">View and pay invoice</a></p>
+<p><a href="<?= e($payLink ?? $link) ?>" style="display:inline-block;background:#3344DD;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Pay invoice now</a></p>
+<p style="color:#5B6478;font-size:13px">No login needed to pay. <a href="<?= e($link) ?>" style="color:#3344DD">Log in to see the full invoice</a>.</p>
 <?php if ($bank !== ''): ?>
 <p style="margin-top:18px"><b>Pay by bank transfer</b><br><?= nl2br(e($bank)) ?><br>Use <b><?= e($inv['number']) ?></b> as the payment reference.</p>
 <?php endif; ?>

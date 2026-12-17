@@ -11,7 +11,7 @@ use ResellerBill\Models\Settings;
 /** Builds and sends the invoice and receipt emails. Returns false on failure; never throws. */
 final class InvoiceMailer
 {
-    public function __construct(private Db $db, private Settings $settings, private Mailer $mailer, private View $view, private string $appUrl) {}
+    public function __construct(private Db $db, private Settings $settings, private Mailer $mailer, private View $view, private string $appUrl, private string $secret = '') {}
 
     public function sendInvoice(int $invoiceId, bool $reminder = false): bool
     {
@@ -45,6 +45,7 @@ final class InvoiceMailer
                 'company' => (string) $this->settings->get('company_name', 'ResellerBill'),
                 'bank' => (string) $this->settings->get('bank_details', ''),
                 'link' => rtrim($this->appUrl, '/') . '/portal/invoices/' . $invoiceId,
+                'payLink' => (new PayLink($this->secret))->url($this->appUrl, $invoiceId),
                 'kind' => $kind,
                 'suspendOn' => null,
                 'vatRate' => (string) $this->settings->get('vat_rate', ''),

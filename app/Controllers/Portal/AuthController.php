@@ -8,6 +8,7 @@ use ResellerBill\Core\RateLimiter;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
 use ResellerBill\Core\Session;
+use ResellerBill\Services\CustomerAuth;
 use ResellerBill\Services\MagicLink;
 
 final class AuthController extends BaseController
@@ -48,8 +49,61 @@ final class AuthController extends BaseController
         }
         Session::regenerate();
         $_SESSION['client_id'] = $clientId;
-        $this->app->audit()->log('client', $clientId, 'client.login', null, $r->ip());
-        return Response::redirect($r->url('portal'));
+        $_SESSION['link_login_at'] = time(); // lets them set a new password without the old one for a while
+        $this->customerAuth()->markVerified($clientId); // opening the link proves they own this email address
+        $this->app->audit()->log('client', $clientId, 'client.login', 'link', $r->ip());
+        return $this->afterLogin($r);
+    }
+
+    /** Email + password. Only works after the email address was confirmed with a login link. */
+    public function password(Request $r): Response
+    {
+        if (!$this->csrf()->verify($r->input('_csrf'))) {
+            return $this->blank($r, 'portal/login', ['sent' => false, 'email' => '', 'error' => 'Your session expired. Please try again.'], 400);
+        }
+        $email = $r->input('email');
+        $pw = (string) ($r->post['password'] ?? '');
+        if ($pw === '') {
+            return $this->blank($r, 'portal/login', ['sent' => false, 'email' => $email, 'error' => 'Enter your password, or choose "Email me a login link".'], 422);
+        }
+        $res = $this->customerAuth()->attempt($email, $pw, $r->ip());
+        if (!$res['ok']) {
+            return $this->blank($r, 'portal/login', ['sent' => false, 'email' => $email, 'error' => (string) $res['error']], 422);
+        }
+        Session::regenerate();
+        $_SESSION['client_id'] = $res['client_id'];
+        unset($_SESSION['link_login_at']);
+        return $this->afterLogin($r);
+    }
+
+    public function showRegister(Request $r, bool $sent = false): Response
+    {
+        if ($this->client() !== null) {
+            return Response::redirect($r->url('portal'));
+        }
+        return $this->blank($r, 'portal/register', ['sent' => $sent, 'name' => '', 'email' => '', 'error' => ''], 200);
+    }
+
+    /** Creates the account if the email is new, then emails the login link. The answer is the same for an email that already exists. */
+    public function register(Request $r): Response
+    {
+        $name = $r->input('name');
+        $email = $r->input('email');
+        if (!$this->csrf()->verify($r->input('_csrf'))) {
+            return $this->blank($r, 'portal/register', ['sent' => false, 'name' => $name, 'email' => $email, 'error' => 'Your session expired. Please try again.'], 400);
+        }
+        if (trim($name) === '' || !filter_var(strtolower(trim($email)), FILTER_VALIDATE_EMAIL)) {
+            return $this->blank($r, 'portal/register', ['sent' => false, 'name' => $name, 'email' => $email, 'error' => 'Enter your name and a valid email address.'], 422);
+        }
+        // Same limits as login links, so nobody can use this to fill the database or flood an inbox.
+        $limiter = new RateLimiter($this->app->db());
+        $scope = 'register:ip:' . $r->ip();
+        if (!$limiter->tooMany($scope, 10, 3600)) {
+            $limiter->hit($scope);
+            $this->customerAuth()->register($name, $email);
+            $this->magicLink()->request($email, $r->ip(), (string) $this->app->config->get('app_url'));
+        }
+        return $this->blank($r, 'portal/register', ['sent' => true, 'name' => '', 'email' => '', 'error' => ''], 200);
     }
 
     public function logout(Request $r): Response
@@ -59,6 +113,11 @@ final class AuthController extends BaseController
             Session::regenerate();
         }
         return Response::redirect($r->url('login'));
+    }
+
+    private function customerAuth(): CustomerAuth
+    {
+        return new CustomerAuth($this->app->db(), new RateLimiter($this->app->db()), $this->app->audit());
     }
 
     private function magicLink(): MagicLink

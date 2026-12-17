@@ -5,7 +5,7 @@ Good news: your hosting for <?= $o['domain'] ?> is ready.
 
 cPanel username: <?= $o['cpanel_user'] ?>
 
-You do not need a password to get in. Log in to your dashboard with your email address, then press "Open cPanel". We email you a one-time login link each time.
+Log in to your dashboard with your email address: we email you a one-time login link. Once inside you can set a password, so you do not need an email each time. Then press "Open cPanel".
 
 Your dashboard: <?= $link ?>
 

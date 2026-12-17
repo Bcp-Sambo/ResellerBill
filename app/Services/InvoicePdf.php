@@ -194,6 +194,9 @@ final class InvoicePdf
                 $this->y -= 11;
             }
         }
+        if (($brand['footer'] ?? '') !== '') {
+            $this->textRight((self::W + 0) / 2 + self::width((string) $brand['footer'], 'R', 9) / 2, 28, (string) $brand['footer'], 'R', 9, [0.35, 0.39, 0.47]);
+        }
         return $this->build();
     }
 

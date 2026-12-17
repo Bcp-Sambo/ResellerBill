@@ -17,6 +17,7 @@ abstract class BaseController
         ['Dashboard', '/portal', 'dashboard'],
         ['Invoices', '/portal/invoices', 'invoices'],
         ['Order a service', '/order', 'order'],
+        ['Account', '/portal/account', 'account'],
     ];
 
     public function __construct(protected App $app) {}
@@ -38,7 +39,21 @@ abstract class BaseController
 
     protected function guard(Request $r): ?Response
     {
-        return $this->client() === null ? Response::redirect($r->url('login')) : null;
+        if ($this->client() !== null) {
+            return null;
+        }
+        if ($r->method === 'GET' && preg_match('#^/(portal|order)(/[A-Za-z0-9/_-]*)?$#', $r->path)) {
+            $_SESSION['next'] = ltrim($r->path, '/'); // after logging in, go back to what they asked for
+        }
+        return Response::redirect($r->url('login'));
+    }
+
+    /** Where to send a customer who just logged in: the page they first asked for, or the dashboard. */
+    protected function afterLogin(Request $r): Response
+    {
+        $next = $_SESSION['next'] ?? '';
+        unset($_SESSION['next']);
+        return Response::redirect($r->url(is_string($next) && preg_match('#^(portal|order)(/[A-Za-z0-9/_-]*)?$#', $next) ? $next : 'portal'));
     }
 
     protected function badCsrf(Request $r): ?Response

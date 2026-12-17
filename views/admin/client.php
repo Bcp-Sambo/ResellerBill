@@ -32,9 +32,10 @@ $tone = ['active' => 'ok', 'suspended' => 'bad', 'pending' => 'info', 'provision
 
 <?php if ($orders): ?>
 <section class="card section" aria-label="Orders"><h2>Orders</h2>
-  <div style="overflow-x:auto"><table><thead><tr><th>Domain</th><th>Package</th><th>Ordered</th><th>Status</th></tr></thead><tbody>
+  <div style="overflow-x:auto"><table><thead><tr><th>Domain</th><th>Package</th><th>Ordered</th><th>Terms accepted</th><th>Status</th></tr></thead><tbody>
   <?php foreach ($orders as $o): ?>
     <tr><td style="font-weight:500"><?= e($o['domain']) ?></td><td><?= e($o['package_name']) ?> · <?= e($o['cycle']) ?></td><td><?= e(Format::date($o['created_at'])) ?></td>
+      <td><?= $o['terms_accepted_at'] ? e(Format::date($o['terms_accepted_at'])) . ' <span class="muted" style="font-size:12px">' . e(substr((string) $o['terms_accepted_at'], 11, 5)) . ' UTC</span>' : '<span class="muted">Not recorded</span>' ?></td>
       <td><?= match ($o['status']) { 'complete' => '<span class="chip ok">Active</span>', 'pending_payment' => '<span class="chip warn">Awaiting payment</span>', 'failed' => '<span class="chip bad">Setup failed</span>', default => '<span class="chip info">Setting up</span>' } ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>

@@ -52,7 +52,10 @@ final class DashboardController extends BaseController
             }
         }
         unset($inv);
+        $me = $this->app->db()->one('SELECT password_hash, phone, address FROM clients WHERE id = ?', [(int) $client['id']]);
         return $this->page($r, 'portal/dashboard', [
+            'needsPassword' => $me['password_hash'] === null,
+            'needsDetails' => trim((string) $me['phone']) === '' || trim((string) $me['address']) === '',
             'invoices' => array_slice($invoices, 0, 5),
             'unpaidCount' => $unpaidCount,
             'unpaidTotal' => $unpaidTotal,

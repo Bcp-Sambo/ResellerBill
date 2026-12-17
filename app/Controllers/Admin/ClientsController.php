@@ -62,10 +62,15 @@ final class ClientsController extends BaseController
             return $this->edit($r, $params, $res['values'], $errors, 422);
         }
         $v = $res['values'];
+        $oldEmail = (string) $db->value('SELECT email FROM clients WHERE id = ?', [$id]);
         $db->run(
             'UPDATE clients SET name = ?, email = ?, company = ?, phone = ?, address = ?, city = ?, state = ?, country = ? WHERE id = ?',
             [$v['name'], $v['email'], $v['company'], $v['phone'], $v['address'], $v['city'], $v['state'], $v['country'], $id]
         );
+        if ($oldEmail !== $v['email']) {
+            // A new address is unproven: the old password and confirmation no longer count.
+            $db->run('UPDATE clients SET password_hash = NULL, email_verified_at = NULL WHERE id = ?', [$id]);
+        }
         $this->app->audit()->log('admin', (int) $this->admin()['id'], 'client.update', (string) $id, $r->ip()); // no values in the log
         Flash::set('ok', 'Client details saved.');
         return Response::redirect($r->url('admin/clients/' . $id));

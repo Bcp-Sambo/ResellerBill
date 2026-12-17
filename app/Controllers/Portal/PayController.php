@@ -29,10 +29,32 @@ final class PayController extends BaseController
                 if ($row['order_id'] !== null) {
                     return Response::redirect($r->url('order/status/' . $row['order_id']));
                 }
-                return Response::redirect($r->url($this->client() !== null ? 'portal/invoices/' . $row['id'] : 'login'));
+                if ($this->app->db()->value('SELECT COUNT(*) FROM payment_attempt_items i JOIN payment_attempts a ON a.id = i.attempt_id WHERE a.gateway = ? AND a.reference = ?', ['paystack', $ref]) > 0) {
+                    return Response::redirect($r->url($this->client() !== null ? 'portal/invoices' : 'login'));
+                }
+                if ($this->client() === null) {
+                    // Paid from an email link: back to that invoice's pay page, which shows it as paid.
+                    return Response::redirect($r->url('pay/' . $row['id'] . '/' . (new \ResellerBill\Services\PayLink((string) $this->app->config->get('secret_key')))->sign((int) $row['id'])));
+                }
+                return Response::redirect($r->url('portal/invoices/' . $row['id']));
             }
         }
         return Response::redirect($r->url($this->client() !== null ? 'portal/invoices' : 'login'));
+    }
+
+    /** "Pay all unpaid": one payment for every unpaid invoice. */
+    public function payAll(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        try {
+            $cb = rtrim((string) $this->app->config->get('app_url', ''), '/') . '/pay/return';
+            return Response::redirect($this->app->payments()->startBundleCheckout('paystack', (int) $this->client()['id'], $cb));
+        } catch (\Throwable) {
+            Flash::set('bad', 'We could not open the payment page. Please try again in a moment.');
+            return Response::redirect($r->url('portal/invoices'));
+        }
     }
 
     /** "Pay now" on an unpaid invoice. */

@@ -13,7 +13,7 @@ $step = $step ?? '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Install ResellerBill</title>
-<link rel="icon" href="<?= e($base) ?>/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="<?= e($base) ?>/assets/brand/favicon.webp" type="image/webp">
 <link rel="stylesheet" href="<?= e($base) ?>/assets/app.css">
 <script src="<?= e($base) ?>/assets/theme.js"></script>
 </head>

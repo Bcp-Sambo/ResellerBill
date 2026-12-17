@@ -27,7 +27,8 @@ Invoice <?= $inv['number'] ?> from <?= $company ?> was due on <?= Format::date($
 <?php endif; ?>Total: <?= Money::format((int) $inv['total_kobo']) ?>
 
 
-View invoice: <?= $link ?>
+Pay now (no login needed): <?= $payLink ?? $link ?>
+Full invoice (login): <?= $link ?>
 
 <?php if ($bank !== ''): ?>
 

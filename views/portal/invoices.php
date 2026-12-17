@@ -6,6 +6,12 @@ use ResellerBill\Core\Money;
 /** @var array $rows */
 ?>
 <div class="page-head"><div><h1>Invoices</h1><p>Your invoices and receipts.</p></div></div>
+<?php if (!empty($canPay) && $unpaidCount >= 2): ?>
+<section class="card section" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between" aria-label="Pay all">
+  <span><b><?= (int) $unpaidCount ?> unpaid invoices</b> totalling <b><?= e(Money::format($unpaidTotal)) ?></b></span>
+  <form method="post" action="<?= e($base) ?>/portal/invoices/pay-all" style="margin:0"><?= $csrf->field() ?><button class="btn">Pay all <?= e(Money::format($unpaidTotal)) ?></button></form>
+</section>
+<?php endif; ?>
 <section class="card section" aria-label="Invoices">
 <?php if (!$rows): ?>
   <p>You have no invoices yet.</p>

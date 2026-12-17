@@ -53,6 +53,8 @@ final class InvoicesController extends BaseController
             'clients' => $db->all("SELECT id, name, email FROM clients WHERE status = 'active' ORDER BY name"),
             'old' => $old,
             'formError' => $formError,
+            'packages' => $db->all('SELECT id, name, price_monthly_kobo, price_yearly_kobo FROM packages WHERE price_monthly_kobo > 0 OR price_yearly_kobo > 0 ORDER BY sort, id'),
+            'scripts' => ['invoice-lines.js'],
         ], 'invoices', 'Invoices', $status);
     }
 
@@ -62,17 +64,52 @@ final class InvoicesController extends BaseController
             return $redirect;
         }
         $db = $this->app->db();
-        $old = ['client_id' => $r->input('client_id'), 'description' => $r->input('description'), 'amount' => $r->input('amount'), 'due' => $r->input('due'), 'send_now' => $r->input('send_now')];
-        $kobo = Money::parseNaira($old['amount']);
+        $old = ['client_id' => $r->input('client_id'), 'due' => $r->input('due'), 'send_now' => $r->input('send_now'), 'lines' => []];
         $due = \DateTime::createFromFormat('!Y-m-d', $old['due']);
         $client = ctype_digit($old['client_id']) ? $db->one("SELECT id FROM clients WHERE id = ? AND status = 'active'", [(int) $old['client_id']]) : null;
-        $error = match (true) {
-            $client === null => 'Choose a client.',
-            $old['description'] === '' => 'Describe what the invoice is for.',
-            $kobo === null || $kobo < 1 => 'Enter an amount greater than zero, for example 35,000.',
-            $due === false || $due->format('Y-m-d') !== $old['due'] => 'Choose a due date.',
-            default => '',
-        };
+        // Up to 8 lines. A line may start from a package ("12:yearly"), which records the package and the period it pays for.
+        $descs = is_array($r->post['desc'] ?? null) ? array_values($r->post['desc']) : [];
+        $qtys = is_array($r->post['qty'] ?? null) ? array_values($r->post['qty']) : [];
+        $amts = is_array($r->post['amount'] ?? null) ? array_values($r->post['amount']) : [];
+        $pkgs = is_array($r->post['pkg'] ?? null) ? array_values($r->post['pkg']) : [];
+        $items = [];
+        $error = '';
+        for ($i = 0; $i < min(8, count($descs)); $i++) {
+            $d = is_string($descs[$i] ?? null) ? trim($descs[$i]) : '';
+            $q = is_string($qtys[$i] ?? null) ? trim($qtys[$i]) : '1';
+            $m = is_string($amts[$i] ?? null) ? trim($amts[$i]) : '';
+            $p = is_string($pkgs[$i] ?? null) ? $pkgs[$i] : '';
+            $old['lines'][] = ['desc' => $d, 'qty' => $q, 'amount' => $m, 'pkg' => $p];
+            if ($d === '' && $m === '') {
+                continue; // an empty row
+            }
+            $kobo = Money::parseNaira($m);
+            if ($d === '') {
+                $error = 'Describe what line ' . ($i + 1) . ' is for.';
+            } elseif ($kobo === null || $kobo < 1) {
+                $error = 'Enter an amount greater than zero on line ' . ($i + 1) . ', for example 35,000.';
+            } elseif (!ctype_digit($q) || (int) $q < 1 || (int) $q > 999) {
+                $error = 'Quantity on line ' . ($i + 1) . ' must be a whole number from 1 to 999.';
+            }
+            $line = ['description' => mb_substr($d, 0, 255), 'qty' => (int) $q, 'unit_kobo' => (int) $kobo];
+            if (preg_match('/^(\d+):(monthly|yearly)$/', $p, $pm)) {
+                if ($db->value('SELECT id FROM packages WHERE id = ?', [(int) $pm[1]]) !== null) {
+                    $line['package_id'] = (int) $pm[1];
+                    if ($due !== false && $due->format('Y-m-d') === $old['due']) {
+                        $line += Invoicing::period($old['due'], $pm[2]); // the term starts on the due date, like a renewal
+                    }
+                }
+            }
+            $items[] = $line;
+        }
+        if ($error === '') {
+            $error = match (true) {
+                $client === null => 'Choose a client.',
+                $items === [] => 'Add at least one line with a description and an amount.',
+                $due === false || $due->format('Y-m-d') !== $old['due'] => 'Choose a due date.',
+                default => '',
+            };
+        }
         if ($error !== '') {
             return $this->index($r, $old, $error, 422);
         }
@@ -83,7 +120,7 @@ final class InvoicesController extends BaseController
             'kind' => 'manual',
             'status' => $draft ? 'draft' : 'sent',
             'due_date' => $old['due'],
-            'items' => [['description' => mb_substr($old['description'], 0, 255), 'qty' => 1, 'unit_kobo' => $kobo]],
+            'items' => $items,
         ]);
         $number = (string) $db->value('SELECT number FROM invoices WHERE id = ?', [$id]);
         $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.create', $number, $r->ip());

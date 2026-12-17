@@ -15,7 +15,7 @@ $f = function (string $key, string $label, string $type = 'text', string $hint =
   <section class="card section" aria-labelledby="h_who"><h2 id="h_who">Who</h2>
     <div class="grid2">
       <?php $f('name', 'Name', 'text', '', 'required maxlength="150"') ?>
-      <?php $f('email', 'Email', 'email', 'This is the address their login links go to. Changing it changes how they log in.', 'required maxlength="190"') ?>
+      <?php $f('email', 'Email', 'email', 'Their login links go here. If you change it, their password is removed and they confirm the new address with an email link.', 'required maxlength="190"') ?>
       <?php $f('company', 'Company (optional)', 'text', '', 'maxlength="150"') ?>
       <?php $f('phone', 'Phone', 'tel', '', 'maxlength="40" placeholder="+234 801 234 5678"') ?>
     </div>

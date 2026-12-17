@@ -40,8 +40,9 @@ final class OrderMailer
                 return false;
             }
             $link = rtrim($this->appUrl, '/') . '/admin';
-            $text = "Setting up hosting for {$o['domain']} (customer {$o['email']}) failed on attempt {$o['provision_attempts']}.\n\nReason: {$o['last_error']}\n\nThe customer has paid. Open the dashboard and press Retry setup: $link\n";
-            $html = '<p>' . nl2br(htmlspecialchars($text, ENT_QUOTES)) . '</p>';
+            $data = ['o' => $o, 'link' => $link];
+            $text = $this->view->render('emails/setup_failed_text', $data);
+            $html = $this->view->render('emails/setup_failed', $data);
             return $this->mailer->send($to, "Setup failed for {$o['domain']}", $html, $text, 'setup_failed');
         } catch (\Throwable) {
             return false;

@@ -23,7 +23,13 @@ final class InvoicesController extends BaseController
             $row['d'] = Invoicing::describe($row, $today);
         }
         unset($row);
-        return $this->page($r, 'portal/invoices', ['rows' => $rows], 'invoices', 'Invoices');
+        $unpaid = array_filter($rows, fn($x) => $x['status'] !== 'paid' && (int) $x['total_kobo'] > 0);
+        return $this->page($r, 'portal/invoices', [
+            'rows' => $rows,
+            'unpaidCount' => count($unpaid),
+            'unpaidTotal' => array_sum(array_map(fn($x) => (int) $x['total_kobo'], $unpaid)),
+            'canPay' => $this->app->gateway('paystack') !== null,
+        ], 'invoices', 'Invoices');
     }
 
     /** Doubles as the receipt once the invoice is paid. */

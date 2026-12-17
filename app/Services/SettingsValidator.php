@@ -11,7 +11,7 @@ final class SettingsValidator
 {
     /** Plain (non-secret) text settings: key => max length. */
     public const TEXT = [
-        'company_name' => 120, 'company_address' => 300, 'company_phone' => 40, 'company_website' => 190, 'company_tax_id' => 60, 'vat_rate' => 6, 'invoice_terms' => 4000, 'support_email' => 190, 'timezone' => 60, 'bank_details' => 1000,
+        'company_name' => 120, 'company_address' => 300, 'company_phone' => 40, 'company_website' => 190, 'company_tax_id' => 60, 'vat_rate' => 6, 'invoice_terms' => 4000, 'invoice_footer' => 300, 'support_email' => 190, 'timezone' => 60, 'bank_details' => 1000,
         'whm_host' => 190, 'whm_user' => 100,
         'smtp_host' => 190, 'smtp_user' => 190, 'mail_from_email' => 190, 'mail_from_name' => 120,
     ];

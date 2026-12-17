@@ -10,6 +10,8 @@ $pill = fn(string $key, string $label) => '<a class="btn2" href="' . e($base) . 
 $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $path . '</svg>';
 ?>
 <div class="page-head"><div><h1>Your hosting</h1><p>Track your services and renewals.</p></div></div>
+<?php if (!empty($needsPassword)): ?><p class="alert ok" style="margin:0"><b>Skip the email next time.</b> <a class="lnk" href="<?= e($base) ?>/portal/account">Set a password</a> and log in with it.</p><?php endif; ?>
+<?php if (!empty($needsDetails)): ?><p class="alert warn" style="margin:0">Your invoices need your phone number and address. <a class="lnk" href="<?= e($base) ?>/portal/account">Add them</a>.</p><?php endif; ?>
 
 <section aria-label="Summary" class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">
   <div class="card" style="display:flex;align-items:center;gap:16px;padding:18px"><div class="ic" style="background:var(--ok-bg);color:var(--ok-fg)"><?= $icon('<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/>') ?></div>

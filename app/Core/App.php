@@ -99,7 +99,7 @@ final class App
 
     public function invoiceMailer(): InvoiceMailer
     {
-        return new InvoiceMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''));
+        return new InvoiceMailer($this->db(), $this->settings(), $this->mailer(), $this->view(), (string) $this->config->get('app_url', ''), (string) $this->config->get('secret_key', ''));
     }
 
     /** A payment provider, or null while its key is not saved in Settings. */
