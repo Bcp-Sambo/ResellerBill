@@ -13,8 +13,9 @@ final class Dunning
     /**
      * @param callable(int):void $sendReminder emails the reminder for an invoice id
      * @param callable(int):void|null $sendOverdue emails the one-time overdue notice
+     * @param callable():string|null $lateFeePercent the late fee setting, e.g. "5"; empty or 0 means no fee
      */
-    public function __construct(private Db $db, private $sendReminder, private $sendOverdue = null) {}
+    public function __construct(private Db $db, private $sendReminder, private $sendOverdue = null, private $lateFeePercent = null) {}
 
     /**
      * Each step (for example 7, 3 and 1 days before the due date) is emailed at most once per invoice.
@@ -67,6 +68,7 @@ final class Dunning
                 continue;
             }
             $n++;
+            $this->applyLateFee((int) $row['id']);
             if ($this->sendOverdue) {
                 try {
                     ($this->sendOverdue)((int) $row['id']);
@@ -76,4 +78,30 @@ final class Dunning
             }
         }
         return "invoices marked overdue: $n";
+    }
+
+    /** Adds the late fee line once, to renewal and manual invoices (an unpaid first order is not a late payment). */
+    private function applyLateFee(int $invoiceId): void
+    {
+        $pct = $this->lateFeePercent ? trim((string) ($this->lateFeePercent)()) : '';
+        if ($pct === '' || (float) $pct <= 0) {
+            return;
+        }
+        try {
+            $this->db->transaction(function (Db $db) use ($invoiceId, $pct): void {
+                $inv = $db->one("SELECT total_kobo, kind, late_fee_kobo FROM invoices WHERE id = ? AND status = 'overdue' FOR UPDATE", [$invoiceId]);
+                if ($inv === null || (int) $inv['late_fee_kobo'] > 0 || !in_array($inv['kind'], ['renewal', 'manual'], true)) {
+                    return;
+                }
+                $fee = (int) round((int) $inv['total_kobo'] * (float) $pct / 100);
+                if ($fee < 1) {
+                    return;
+                }
+                $label = 'Late fee (' . rtrim(rtrim($pct, '0'), '.') . '%)';
+                $db->run('INSERT INTO invoice_items (invoice_id, description, qty, unit_kobo) VALUES (?, ?, 1, ?)', [$invoiceId, $label, $fee]);
+                $db->run('UPDATE invoices SET subtotal_kobo = subtotal_kobo + ?, total_kobo = total_kobo + ?, late_fee_kobo = ? WHERE id = ?', [$fee, $fee, $fee, $invoiceId]);
+            });
+        } catch (\Throwable) {
+            // no fee is better than a stuck scheduler
+        }
     }}

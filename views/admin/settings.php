@@ -42,6 +42,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
       <textarea class="field" id="f_invoice_terms" name="invoice_terms" rows="6"><?= e($v['invoice_terms'] ?? '') ?></textarea>
       <span class="hint">Printed at the bottom of every invoice and shown on a public page at /terms, linked from the order page.</span>
     </div>
+    <?php $input('late_fee_percent', 'Late fee (%)', 'text', 'Optional. Added once to a renewal or manual invoice on the day it becomes overdue, as a percentage of its total. Leave empty for no late fee. If a customer pays the old amount just before it is added, the fee is dropped.', 'inputmode="decimal"') ?>
     <div class="fld"><label for="f_invoice_footer">Invoice footer</label>
       <input class="field" id="f_invoice_footer" name="invoice_footer" maxlength="300" value="<?= e($v['invoice_footer'] ?? 'Thank you for your business.') ?>">
       <span class="hint">One line printed at the very bottom of every invoice and PDF. Leave empty for none.</span>

@@ -113,6 +113,9 @@ final class PaymentProcessor
             return 'not_paid';
         }
         $items = $this->db->all('SELECT * FROM payment_attempt_items WHERE attempt_id = ?', [$attempt['id']]);
+        if (!$items) {
+            $this->waiveLateFeeIfPaidEarly((int) $attempt['invoice_id'], (int) $attempt['amount_kobo']);
+        }
         if ($items) {
             return $this->confirmBundle($gatewayName, $reference, $attempt, $items, $v);
         }
@@ -133,6 +136,24 @@ final class PaymentProcessor
     }
 
     /**
+     * The customer started paying before a late fee was added, and paid exactly that earlier amount: they paid on time,
+     * so the fee comes off and the invoice settles normally.
+     */
+    private function waiveLateFeeIfPaidEarly(int $invoiceId, int $paidKobo): void
+    {
+        $this->db->transaction(function (Db $db) use ($invoiceId, $paidKobo): void {
+            $inv = $db->one("SELECT total_kobo, late_fee_kobo FROM invoices WHERE id = ? AND status IN ('sent', 'overdue') FOR UPDATE", [$invoiceId]);
+            if ($inv === null || (int) $inv['late_fee_kobo'] < 1 || (int) $inv['total_kobo'] - (int) $inv['late_fee_kobo'] !== $paidKobo) {
+                return;
+            }
+            $fee = (int) $inv['late_fee_kobo'];
+            $db->run("DELETE FROM invoice_items WHERE invoice_id = ? AND description LIKE 'Late fee (%' AND unit_kobo = ? LIMIT 1", [$invoiceId, $fee]);
+            $db->run('UPDATE invoices SET subtotal_kobo = subtotal_kobo - ?, total_kobo = total_kobo - ?, late_fee_kobo = 0 WHERE id = ?', [$fee, $fee, $invoiceId]);
+            $this->audit->log('system', null, 'invoice.late_fee_waived', (string) $invoiceId, '', ['fee_kobo' => $fee]);
+        });
+    }
+
+    /**
      * A "pay all" checkout: the money must equal what we asked for. Each invoice is settled on its own,
      * and one that was paid some other way in the meantime is flagged for the admin instead of being paid twice.
      * @param array<string,mixed> $attempt @param array<int,array<string,mixed>> $items @param array<string,mixed> $v
@@ -147,6 +168,7 @@ final class PaymentProcessor
         $paid = 0;
         foreach ($items as $i) {
             $invoiceId = (int) $i['invoice_id'];
+            $this->waiveLateFeeIfPaidEarly($invoiceId, (int) $i['amount_kobo']);
             $cur = $this->db->one('SELECT total_kobo FROM invoices WHERE id = ?', [$invoiceId]);
             if ($cur === null || (int) $cur['total_kobo'] !== (int) $i['amount_kobo']) {
                 $this->audit->log('system', null, 'payment.amount_mismatch', $reference, '', ['invoice_id' => $invoiceId]);

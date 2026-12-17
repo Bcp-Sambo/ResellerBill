@@ -162,7 +162,7 @@ final class App
     {
         $mailer = $this->invoiceMailer();
         $renewals = new RenewalInvoices($this->db(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id), max([7, ...$this->reminderSteps()]));
-        $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true), fn(int $id) => $mailer->sendOverdue($id));
+        $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true), fn(int $id) => $mailer->sendOverdue($id), fn() => (string) $this->settings()->get('late_fee_percent', ''));
         $today = fn(): string => Format::today($this->timezone());
         $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
         return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [

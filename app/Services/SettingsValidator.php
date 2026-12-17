@@ -11,7 +11,7 @@ final class SettingsValidator
 {
     /** Plain (non-secret) text settings: key => max length. */
     public const TEXT = [
-        'company_name' => 120, 'company_address' => 300, 'company_phone' => 40, 'company_website' => 190, 'company_tax_id' => 60, 'vat_rate' => 6, 'invoice_terms' => 4000, 'invoice_footer' => 300, 'support_email' => 190, 'timezone' => 60, 'bank_details' => 1000,
+        'company_name' => 120, 'company_address' => 300, 'company_phone' => 40, 'company_website' => 190, 'company_tax_id' => 60, 'vat_rate' => 6, 'late_fee_percent' => 6, 'invoice_terms' => 4000, 'invoice_footer' => 300, 'support_email' => 190, 'timezone' => 60, 'bank_details' => 1000,
         'whm_host' => 190, 'whm_user' => 100,
         'smtp_host' => 190, 'smtp_user' => 190, 'mail_from_email' => 190, 'mail_from_name' => 120,
     ];
@@ -46,6 +46,9 @@ final class SettingsValidator
         }
         if ($v['support_email'] === '') {
             $err['support_email'] = 'Enter a support email address.';
+        }
+        if ($v['late_fee_percent'] !== '' && (!preg_match('/^\d{1,2}(\.\d{1,2})?$/', $v['late_fee_percent']))) {
+            $err['late_fee_percent'] = 'Enter a percentage such as 5, or leave it empty for no late fee.';
         }
         if ($v['vat_rate'] !== '' && (!preg_match('/^\d{1,2}(\.\d{1,2})?$|^100$/', $v['vat_rate']) || (float) $v['vat_rate'] > 100)) {
             $err['vat_rate'] = 'Enter a percentage such as 7.5, or leave it empty.';
