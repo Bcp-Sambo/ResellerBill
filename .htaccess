@@ -1,0 +1,23 @@
+# ResellerBill root .htaccess: everything is served from /public; nothing else is reachable.
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+  <FilesMatch "(^config\.php$|\.sql$|\.lock$|\.log$|^\.git)">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "(^config\.php$|\.sql$|\.lock$|\.log$|^\.git)">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Never serve internal folders, even if requested directly.
+  RewriteRule ^(app|storage|migrations|tests|tools|views|vendor-lite|docs)(/|$) - [F,L]
+  # Send everything else into public/ (works in a sub-folder such as public_html/billing/).
+  RewriteCond %{REQUEST_URI} !(^|/)public/
+  RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
