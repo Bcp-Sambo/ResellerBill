@@ -24,6 +24,7 @@ final class Response
         return new self($status, '', ['Location' => $url]);
     }
 
+    // form-action allows https: because "Open cPanel" is a form POST that redirects to the cPanel host.
     public function send(): void
     {
         http_response_code($this->status);
@@ -31,7 +32,7 @@ final class Response
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'same-origin',
-            'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+            'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self' https:; frame-ancestors 'none'",
         ];
         foreach ($headers as $name => $value) {
             header("$name: $value");

@@ -26,6 +26,8 @@ $app = new App($root, Config::load($root . '/config.php'));
 // Admin and customer areas use different session cookies.
 if ($request->path === '/admin' || str_starts_with($request->path, '/admin/')) {
     Session::start('rb_admin', $request->isHttps());
+} elseif (!str_starts_with($request->path, '/webhooks/')) {
+    Session::start('rb_portal', $request->isHttps());
 }
 
 $router = new Router();
