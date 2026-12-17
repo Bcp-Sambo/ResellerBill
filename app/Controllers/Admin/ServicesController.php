@@ -42,7 +42,72 @@ final class ServicesController extends BaseController
             $i['d'] = Invoicing::describe($i, $today);
         }
         unset($i);
-        return $this->page($r, 'admin/service', ['s' => $s, 'invoices' => $invoices], 'services', $s['domain']);
+        return $this->page($r, 'admin/service', [
+            's' => $s, 'invoices' => $invoices,
+            'addons' => $db->all('SELECT * FROM service_addons WHERE service_id = ? ORDER BY id', [$s['id']]),
+            'catalog' => $db->all("SELECT * FROM addons WHERE billing = 'recurring' AND id NOT IN (SELECT addon_id FROM service_addons WHERE service_id = ?) ORDER BY sort, id", [$s['id']]),
+            'scripts' => ['service-addons.js'],
+        ], 'services', $s['domain']);
+    }
+
+    /** A different price for this one customer (a discount, or a price rise). Applies to renewal invoices not yet created. */
+    public function setPrice(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $kobo = \ResellerBill\Core\Money::parseNaira($r->input('price'));
+        if ($kobo === null || $kobo < 1 || $this->app->db()->one('SELECT id FROM services WHERE id = ?', [$id]) === null) {
+            Flash::set('bad', 'Enter the price in naira, for example 25,000.');
+            return Response::redirect($r->url('admin/services/' . $id));
+        }
+        $old = (int) $this->app->db()->value('SELECT price_kobo FROM services WHERE id = ?', [$id]);
+        $this->app->db()->run('UPDATE services SET price_kobo = ? WHERE id = ?', [$kobo, $id]);
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.price', (string) $id, $r->ip(), ['from_kobo' => $old, 'to_kobo' => $kobo]);
+        Flash::set('ok', 'Price saved. It applies from the next renewal invoice; invoices already created keep their amount.');
+        return Response::redirect($r->url('admin/services/' . $id));
+    }
+
+    public function addAddon(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $id = (int) ($params['id'] ?? 0);
+        $s = $db->one('SELECT id, cycle FROM services WHERE id = ?', [$id]);
+        $a = ctype_digit($r->input('addon_id')) ? $db->one("SELECT * FROM addons WHERE id = ? AND billing = 'recurring'", [(int) $r->input('addon_id')]) : null;
+        if ($s === null || $a === null) {
+            Flash::set('bad', 'Choose a recurring add-on service.');
+            return Response::redirect($r->url('admin/services/' . $id));
+        }
+        $typed = trim($r->input('price'));
+        $price = $typed === '' ? \ResellerBill\Services\Addons::priceFor($a, (string) $s['cycle']) : \ResellerBill\Core\Money::parseNaira($typed);
+        if ($price === null || $price < 1) {
+            Flash::set('bad', $typed === '' ? 'This add-on has no ' . $s['cycle'] . ' price. Type the price to charge.' : 'Enter the price in naira, for example 5,000.');
+            return Response::redirect($r->url('admin/services/' . $id));
+        }
+        $n = $db->run('INSERT IGNORE INTO service_addons (service_id, addon_id, name, price_kobo) VALUES (?, ?, ?, ?)', [$id, $a['id'], $a['name'], $price])->rowCount();
+        if ($n > 0) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.addon_add', (string) $id, $r->ip(), ['addon_id' => (int) $a['id'], 'price_kobo' => $price]);
+        }
+        Flash::set('ok', $n > 0 ? 'Added. It appears on the next renewal invoice.' : 'This service already has that add-on.');
+        return Response::redirect($r->url('admin/services/' . $id));
+    }
+
+    public function removeAddon(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $n = $this->app->db()->run('DELETE FROM service_addons WHERE id = ? AND service_id = ?', [(int) ($params['aid'] ?? 0), $id])->rowCount();
+        if ($n > 0) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.addon_remove', (string) $id, $r->ip());
+        }
+        Flash::set('ok', $n > 0 ? 'Removed. It stops from the next renewal invoice.' : 'Nothing to remove.');
+        return Response::redirect($r->url('admin/services/' . $id));
     }
 
     public function setAutoSuspend(Request $r, array $params): Response

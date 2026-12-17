@@ -173,3 +173,15 @@ body.scrolled .topbar{max-width:1040px;padding:8px 12px 8px 20px;background:var(
 .logo-dark{display:none}
 :root[data-theme=dark] .logo-light{display:none}:root[data-theme=dark] .logo-dark{display:block}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo-light{display:none}:root:not([data-theme=light]) .logo-dark{display:block}}
+
+/* Popup (native <dialog>) */
+dialog.modal{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);padding:0;width:min(760px,94vw);max-height:92vh;box-shadow:0 24px 80px rgba(10,14,40,.45)}
+dialog.modal::backdrop{background:rgba(8,10,30,.62);backdrop-filter:blur(2px)}
+dialog.modal:not([open]){display:none}
+.modal-body{display:flex;flex-direction:column;gap:16px;padding:24px;max-height:92vh;overflow-y:auto}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modal-head h2{font-size:22px;font-weight:600}
+.line{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;display:flex;flex-direction:column;gap:8px}
+.line legend{font-size:13px;color:var(--muted);padding:0 6px}
+.line-nums{display:grid;grid-template-columns:90px 1fr;gap:8px}
+.line-remove{align-self:flex-end}.line-remove[hidden],#add-line[hidden],[data-prices][hidden],[data-sum-extras][hidden]{display:none!important}

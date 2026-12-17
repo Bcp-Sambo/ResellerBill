@@ -54,6 +54,8 @@ final class InvoicesController extends BaseController
             'old' => $old,
             'formError' => $formError,
             'packages' => $db->all('SELECT id, name, price_monthly_kobo, price_yearly_kobo FROM packages WHERE price_monthly_kobo > 0 OR price_yearly_kobo > 0 ORDER BY sort, id'),
+            'addons' => $db->all('SELECT * FROM addons ORDER BY active DESC, sort, id'),
+            'openForm' => $formError !== '' || $r->input('new') === '1',
             'scripts' => ['invoice-lines.js'],
         ], 'invoices', 'Invoices', $status);
     }
@@ -67,14 +69,14 @@ final class InvoicesController extends BaseController
         $old = ['client_id' => $r->input('client_id'), 'due' => $r->input('due'), 'send_now' => $r->input('send_now'), 'lines' => []];
         $due = \DateTime::createFromFormat('!Y-m-d', $old['due']);
         $client = ctype_digit($old['client_id']) ? $db->one("SELECT id FROM clients WHERE id = ? AND status = 'active'", [(int) $old['client_id']]) : null;
-        // Up to 8 lines. A line may start from a package ("12:yearly"), which records the package and the period it pays for.
+        // Up to 30 lines. A line may start from a package ("12:yearly"), which records the package and the period it pays for.
         $descs = is_array($r->post['desc'] ?? null) ? array_values($r->post['desc']) : [];
         $qtys = is_array($r->post['qty'] ?? null) ? array_values($r->post['qty']) : [];
         $amts = is_array($r->post['amount'] ?? null) ? array_values($r->post['amount']) : [];
         $pkgs = is_array($r->post['pkg'] ?? null) ? array_values($r->post['pkg']) : [];
         $items = [];
         $error = '';
-        for ($i = 0; $i < min(8, count($descs)); $i++) {
+        for ($i = 0; $i < min(30, count($descs)); $i++) {
             $d = is_string($descs[$i] ?? null) ? trim($descs[$i]) : '';
             $q = is_string($qtys[$i] ?? null) ? trim($qtys[$i]) : '1';
             $m = is_string($amts[$i] ?? null) ? trim($amts[$i]) : '';
@@ -92,7 +94,12 @@ final class InvoicesController extends BaseController
                 $error = 'Quantity on line ' . ($i + 1) . ' must be a whole number from 1 to 999.';
             }
             $line = ['description' => mb_substr($d, 0, 255), 'qty' => (int) $q, 'unit_kobo' => (int) $kobo];
-            if (preg_match('/^(\d+):(monthly|yearly)$/', $p, $pm)) {
+            if (preg_match('/^a(\d+):(once|monthly|yearly)$/', $p, $am)) {
+                // An add-on service from the catalog: a recurring one pays a term, a one-time one does not.
+                if ($db->value('SELECT id FROM addons WHERE id = ?', [(int) $am[1]]) !== null && $am[2] !== 'once' && $due !== false && $due->format('Y-m-d') === $old['due']) {
+                    $line += Invoicing::period($old['due'], $am[2]);
+                }
+            } elseif (preg_match('/^(\d+):(monthly|yearly)$/', $p, $pm)) {
                 if ($db->value('SELECT id FROM packages WHERE id = ?', [(int) $pm[1]]) !== null) {
                     $line['package_id'] = (int) $pm[1];
                     if ($due !== false && $due->format('Y-m-d') === $old['due']) {

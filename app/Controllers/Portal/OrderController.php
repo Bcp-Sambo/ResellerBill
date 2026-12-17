@@ -41,6 +41,8 @@ final class OrderController extends BaseController
         ) : [];
         return $this->page($r, 'portal/order', [
             'packages' => $pk,
+            'addons' => (new \ResellerBill\Services\Addons($this->app->db()))->forOrderPage(),
+            'chosenAddons' => array_map('strval', is_array($old['addons'] ?? null) ? $old['addons'] : []),
             'methods' => $this->methods(),
             'hasTerms' => trim((string) $this->app->settings()->get('invoice_terms', '')) !== '',
             'vatRate' => (string) $this->app->settings()->get('vat_rate', ''),
@@ -58,7 +60,7 @@ final class OrderController extends BaseController
             return Response::redirect($r->url('order'));
         }
         $old = ['package_id' => $r->input('package_id'), 'cycle' => $r->input('cycle'), 'domain' => $r->input('domain'), 'notes' => $r->input('notes'), 'method' => $r->input('method'), 'name' => $r->input('name'), 'email' => $r->input('email'),
-            'phone' => $r->input('phone'), 'address' => $r->input('address'), 'city' => $r->input('city'), 'state' => $r->input('state'), 'country' => $r->input('country'), 'accept_terms' => $r->input('accept_terms')];
+            'phone' => $r->input('phone'), 'address' => $r->input('address'), 'city' => $r->input('city'), 'state' => $r->input('state'), 'country' => $r->input('country'), 'accept_terms' => $r->input('accept_terms'), 'addons' => is_array($r->post['addons'] ?? null) ? array_values($r->post['addons']) : []];
         $db = $this->app->db();
         $limiter = new RateLimiter($db);
         if ($limiter->tooMany('order:' . $r->ip(), 12, 3600)) {
@@ -98,7 +100,7 @@ final class OrderController extends BaseController
             ClientDetails::save($db, $clientId, $details['values'], false);
         }
         try {
-            $made = $this->app->orders()->create($clientId, (int) $old['package_id'], $old['domain'], $old['cycle'], $old['notes']);
+            $made = $this->app->orders()->create($clientId, (int) $old['package_id'], $old['domain'], $old['cycle'], $old['notes'], $old['addons']);
         } catch (\InvalidArgumentException $e) {
             return $this->index($r, $old, $e->getMessage(), 422);
         }

@@ -61,7 +61,7 @@ final class Orders
      * @return array{order_id:int, invoice_id:int}
      * @throws \InvalidArgumentException with a message that is safe to show the customer
      */
-    public function create(int $clientId, int $packageId, string $domainInput, string $cycle, string $notes = ''): array
+    public function create(int $clientId, int $packageId, string $domainInput, string $cycle, string $notes = '', array $addonIds = []): array
     {
         if (!in_array($cycle, ['monthly', 'yearly'], true)) {
             throw new \InvalidArgumentException('Choose monthly or yearly billing.');
@@ -82,22 +82,29 @@ final class Orders
         if ($this->db->value("SELECT COUNT(*) FROM services WHERE domain = ? AND status <> 'cancelled'", [$domain]) > 0) {
             throw new \InvalidArgumentException('This domain already has hosting with us. Log in to manage it.');
         }
-        $amount = (int) $pkg['price_kobo'];
+        $extras = (new Addons($this->db))->pick($addonIds, $cycle);
+        $amount = (int) $pkg['price_kobo']; // the hosting price alone: it becomes the service's renewal price
         $orderId = $this->db->insert(
             "INSERT INTO orders (client_id, package_id, domain, cycle, amount_kobo, status, notes) VALUES (?, ?, ?, ?, ?, 'pending_payment', ?)",
             [$clientId, $packageId, $domain, $cycle, $amount, mb_substr($notes, 0, 500)]
         );
         try {
+            $items = [['description' => sprintf('%s hosting, %s (%s)', $pkg['name'], $domain, $cycle), 'qty' => 1, 'unit_kobo' => $amount, 'package_id' => $packageId] + Invoicing::period(Format::today($this->timezone), $cycle)];
+            foreach ($extras as $x) {
+                $this->db->run('INSERT INTO order_addons (order_id, addon_id, name, billing, price_kobo) VALUES (?, ?, ?, ?, ?)', [$orderId, $x['id'], $x['name'], $x['billing'], $x['price_kobo']]);
+                $line = ['description' => $x['name'] . ($x['billing'] === 'recurring' ? sprintf(' (%s)', $cycle) : ''), 'qty' => 1, 'unit_kobo' => (int) $x['price_kobo']];
+                $items[] = $x['billing'] === 'recurring' ? $line + Invoicing::period(Format::today($this->timezone), $cycle) : $line;
+            }
             $invoiceId = $this->invoicing->create([
                 'client_id' => $clientId,
                 'kind' => 'order',
                 'status' => 'sent',
                 'order_id' => $orderId,
                 'due_date' => Format::today($this->timezone),
-                'items' => [['description' => sprintf('%s hosting, %s (%s)', $pkg['name'], $domain, $cycle), 'qty' => 1, 'unit_kobo' => $amount, 'package_id' => $packageId] + Invoicing::period(Format::today($this->timezone), $cycle)],
+                'items' => $items,
             ]);
         } catch (\Throwable $e) {
-            $this->db->run('DELETE FROM orders WHERE id = ?', [$orderId]);
+            $this->db->run('DELETE FROM orders WHERE id = ?', [$orderId]); // its add-on rows go with it
             throw $e;
         }
         $this->db->run('UPDATE orders SET invoice_id = ? WHERE id = ?', [$invoiceId, $orderId]);

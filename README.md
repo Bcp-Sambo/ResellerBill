@@ -47,8 +47,9 @@ Why: invoices, reminders, suspensions and retries all run from this job. If you 
 
 1. **Settings:** check company details, grace days (how long after the due date before suspension), reminder days (for example `15,7,3,1`), bank details, and the Paystack key.
 2. **Import from WHM:** step 1 pulls your hosting packages. Set a monthly and yearly price for each and tick which ones customers may order. Step 2 imports existing accounts, each needing a customer email. Import only reads from WHM; it never changes anything there.
-3. **Paystack:** in your Paystack dashboard set the webhook URL shown in Settings. Use a test key first and place a test order at `/order`.
-4. Open `/login` in a private window, enter a customer's email, and follow the link to see what they see.
+3. **Catalog:** open *Catalog* to rename packages, edit what they include, add a package by hand, and add **add-on services** (managed hosting, setup fees, anything you sell next to hosting), one-time or recurring.
+4. **Paystack:** in your Paystack dashboard set the webhook URL shown in Settings. Use a test key first and place a test order at `/order`.
+5. Open `/login` in a private window, enter a customer's email, and follow the link to see what they see.
 
    ![Customer login](docs/images/4-customer-login.png)
    ![Order page](docs/images/5-order.png)
@@ -56,9 +57,19 @@ Why: invoices, reminders, suspensions and retries all run from this job. If you 
 ## Daily use
 
 - **Dashboard:** recurring revenue, active services, overdue invoices, setup failures, a 12-month revenue chart and a service status chart. If an order was paid but WHM refused to create the account, it appears under *Recent orders* with the reason and a **Retry setup** button.
-- **Invoices:** filter, mark paid (for bank transfers), remind, create a manual invoice.
+- **Invoices:** filter, mark paid (for bank transfers), remind. **New invoice** opens a popup: choose a client and due date, then add as many line items as you need. A line can be filled from a package or an add-on service.
+
+  ![Invoices](docs/images/6-admin-invoices.png)
+  ![New invoice popup](docs/images/7-new-invoice-popup.png)
+- **Catalog:** hosting packages and add-on services. Changing a package price affects new orders; tick *move accounts on the standard price* to change existing customers from their next renewal invoice. A customer with a special price keeps it. A single customer's price and add-ons are edited on their service page.
+
+  ![Catalog](docs/images/8-catalog.png)
 - **Services:** suspend or unsuspend by hand, and switch auto-suspend off for a customer you trust. A hand suspension is never undone automatically.
-- **Clients:** search and open a client to see their services, invoices and orders.
+- **Clients:** search and open a client to see their services, invoices and orders; edit their details.
+
+### Customer accounts
+
+A customer logs in with an emailed link. Following the link proves the email is theirs; after that they can set a password in *Account* and log in with email and password. A password only works once the email is verified. Customers can also register at `/register`, and an emailed invoice has a pay link that needs no login (it works for that one invoice only).
 
 ## Security notes
 
@@ -73,7 +84,7 @@ Upload the new zip over the old files (do **not** delete `config.php`). Database
 
 ## Not in 1.0
 
-Flutterwave, support tickets (planned 1.1), domain registration and add-ons.
+Flutterwave, support tickets (planned 1.1), domain registration, VAT added on top of prices, and partial payments.
 
 ## Development
 

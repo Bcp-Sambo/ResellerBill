@@ -63,6 +63,7 @@ final class Provisioner
                      VALUES (?, ?, ?, ?, ?, ?, 'active', ?, 'ordered')",
                     [$o['client_id'], $o['package_id'], $o['domain'], $user, $o['cycle'], $o['amount_kobo'], Format::addCycle(Format::today($this->timezone), $o['cycle'])]
                 );
+                $db->run("INSERT IGNORE INTO service_addons (service_id, addon_id, name, price_kobo) SELECT ?, addon_id, name, price_kobo FROM order_addons WHERE order_id = ? AND billing = 'recurring'", [$service, $o['id']]);
                 $db->run("UPDATE orders SET status = 'complete', service_id = ?, last_error = NULL, next_retry_at = NULL WHERE id = ?", [$service, $o['id']]);
                 if ($o['invoice_id'] !== null) {
                     $db->run('UPDATE invoices SET service_id = ? WHERE id = ?', [$service, $o['invoice_id']]);

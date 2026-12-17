@@ -43,6 +43,33 @@ final class PackageDetails
     }
 
     /**
+     * Monthly and yearly price text from the form. A yearly price left empty becomes 12 x monthly.
+     * @param array<string,mixed> $in
+     * @return array{monthly:?int, yearly:?int, errors:array<string,string>}
+     */
+    public static function validatePrices(array $in): array
+    {
+        $err = [];
+        $parse = function (string $field) use ($in, &$err): ?int {
+            $raw = trim((string) ($in[$field] ?? ''));
+            if ($raw === '') {
+                return null;
+            }
+            $k = \ResellerBill\Core\Money::parseNaira($raw);
+            if ($k === null) {
+                $err[$field] = 'Enter an amount in naira, for example 25,000.';
+            }
+            return $k;
+        };
+        $m = $parse('monthly');
+        $y = $parse('yearly');
+        if ($y === null && $m !== null && $m > 0 && !isset($err['yearly'])) {
+            $y = $m * 12;
+        }
+        return ['monthly' => $m, 'yearly' => $y, 'errors' => $err];
+    }
+
+    /**
      * The lines shown on a package card: the owner's own text, or the numbers WHM reported.
      * @param array<string,mixed> $p a packages row
      * @return string[]

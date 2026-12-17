@@ -18,6 +18,7 @@ abstract class BaseController
         ['Clients', '/admin/clients', 'clients'],
         ['Services', '/admin/services', 'services'],
         ['Invoices', '/admin/invoices', 'invoices'],
+        ['Catalog', '/admin/packages', 'catalog'],
         ['Import', '/admin/import', 'import'],
         ['Settings', '/admin/settings', 'settings'],
     ];

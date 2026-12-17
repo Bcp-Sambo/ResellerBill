@@ -66,6 +66,22 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
       </div>
     </div>
 
+    <?php if (!empty($addons)): ?>
+    <fieldset class="card" style="border:1px solid var(--line);margin:0;padding:20px 22px;display:flex;flex-direction:column;gap:12px">
+      <legend style="position:absolute;left:-9999px">Extras</legend>
+      <h2 style="font-size:20px;font-weight:600">Add extras <span class="muted" style="font-size:14px;font-weight:400">(optional)</span></h2>
+      <?php foreach ($addons as $x): $once = $x['billing'] === 'one_time'; ?>
+        <label class="addon" data-once="<?= $once ? (int) $x['price_once_kobo'] : 0 ?>" data-m="<?= (int) $x['price_monthly_kobo'] ?>" data-y="<?= (int) $x['price_yearly_kobo'] ?>" data-name="<?= e($x['name']) ?>"
+          data-once-t="<?= e($x['price_once_kobo'] ? Money::format((int) $x['price_once_kobo']) : '') ?>" data-mt="<?= e($x['price_monthly_kobo'] ? Money::format((int) $x['price_monthly_kobo']) : '') ?>" data-yt="<?= e($x['price_yearly_kobo'] ? Money::format((int) $x['price_yearly_kobo']) : '') ?>"
+          style="display:flex;align-items:flex-start;gap:12px;cursor:pointer">
+          <input type="checkbox" name="addons[]" value="<?= (int) $x['id'] ?>"<?= in_array((string) $x['id'], $chosenAddons, true) ? ' checked' : '' ?> style="<?= $radio ?>;margin-top:3px;flex:none">
+          <span style="flex:1;min-width:0"><span style="font-weight:500"><?= e($x['name']) ?></span><?php if ($x['description'] !== ''): ?><span class="muted" style="display:block;font-size:14px"><?= e($x['description']) ?></span><?php endif; ?></span>
+          <span style="text-align:right;white-space:nowrap"><b style="font-weight:600" data-addon-price></b><span class="muted" style="display:block;font-size:12px" data-addon-unit></span></span>
+        </label>
+      <?php endforeach; ?>
+    </fieldset>
+    <?php endif; ?>
+
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px">
       <h2 style="font-size:20px;font-weight:600">Domain for this service</h2>
       <div class="fld" style="margin:0"><label for="dm">Domain name</label><input id="dm" name="domain" class="field" placeholder="yourbusiness.com" value="<?= e($old['domain'] ?? '') ?>" autocapitalize="none" required>
@@ -78,6 +94,7 @@ $radio = 'accent-color:var(--primary);width:18px;height:18px';
     <h2 style="font-size:20px;font-weight:600">Summary</h2>
     <div style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)">Package</span><b style="font-weight:500" data-sum-name>-</b></div>
     <div style="display:flex;justify-content:space-between;font-size:15px"><span style="color:var(--muted)">Billing</span><b style="font-weight:500" data-sum-cycle>-</b></div>
+    <div data-sum-extras hidden style="display:flex;flex-direction:column;gap:6px;font-size:15px"></div>
     <div style="height:1px;background:var(--line2)"></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--muted)">Total</span><span style="font-size:30px;font-weight:600" data-sum-total>-</span></div>
     <?php if (!empty($vatRate) && (float) $vatRate > 0): ?><p class="muted" style="margin:0;font-size:13px">Prices include VAT (<?= e(rtrim(rtrim($vatRate, '0'), '.')) ?>%).</p><?php endif; ?>

@@ -8,25 +8,25 @@ $pill = fn(string $key, string $label, ?int $n = null) => '<a class="btn2" href=
   . ($filter === $key ? ' aria-current="true" style="background:var(--soft);border-color:var(--soft-line);color:var(--accent-text)"' : '') . '>' . e($label) . ($n !== null ? ' ' . $n : '') . '</a>';
 $post = fn(string $path, string $label, string $cls = 'btn2') => '<form method="post" action="' . e($base) . '/admin/invoices/' . $path . '" style="display:inline">' . $csrf->field() . '<button class="' . $cls . '" style="height:36px">' . e($label) . '</button></form>';
 ?>
-<div><h1 style="font-size:40px;font-weight:600;letter-spacing:-.01em">Invoices</h1>
-<p style="margin-top:8px;font-size:17px;color:var(--text2);max-width:680px">Invoices are created automatically for renewals and orders. Create one by hand for anything else.</p></div>
+<div class="page-head"><div><h1>Invoices</h1>
+<p>Invoices are created automatically for renewals and orders. Create one by hand for anything else.</p></div>
+  <a class="btn" href="<?= e($base) ?>/admin/invoices?new=1" data-open-invoice>New invoice</a></div>
 
-<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
-<section class="card" aria-label="All invoices" style="flex:1.6 1 520px;min-width:0;padding:24px;display:flex;flex-direction:column;gap:16px">
+<section class="card" aria-label="All invoices" style="padding:24px;display:flex;flex-direction:column;gap:16px">
   <div role="group" aria-label="Filter invoices" style="display:flex;gap:8px;flex-wrap:wrap"><?= $pill('all', 'All') ?><?= $pill('unpaid', 'Unpaid', $counts['unpaid']) ?><?= $pill('overdue', 'Overdue', $counts['overdue']) ?><?= $pill('paid', 'Paid') ?></div>
   <?php if (!$rows): ?>
-    <p class="muted" style="padding:12px 0"><?= $filter === 'all' ? 'No invoices yet. Renewal invoices appear here automatically, or create one on the right.' : 'No invoices match this filter.' ?></p>
+    <p class="muted" style="padding:12px 0"><?= $filter === 'all' ? 'No invoices yet. Renewal invoices appear here automatically, or press New invoice.' : 'No invoices match this filter.' ?></p>
   <?php else: ?>
-  <div style="overflow-x:auto"><table>
+  <div style="overflow-x:auto"><table style="width:100%">
     <thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>Due</th><th>Status</th><th><span style="position:absolute;left:-9999px">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($rows as $i): $unpaid = in_array($i['status'], ['sent', 'overdue'], true); ?>
       <tr>
         <td style="font-weight:500;white-space:nowrap"><a class="lnk" href="<?= e($base) ?>/admin/invoices/<?= (int) $i['id'] ?>"><?= e($i['number']) ?></a></td>
         <td><?= e($i['client_name']) ?><div style="font-size:12px;color:var(--muted)"><?= e($i['domain'] ?: $i['first_item']) ?></div></td>
-        <td><?= e(Money::format((int) $i['total_kobo'])) ?></td>
+        <td style="white-space:nowrap"><?= e(Money::format((int) $i['total_kobo'])) ?></td>
         <td style="white-space:nowrap"><?= $i['status'] === 'paid' ? 'Paid ' . e(Format::date($i['paid_at'])) : e(Format::date($i['due_date'])) ?></td>
-        <td><span class="chip <?= e($i['d']['tone']) ?>"><?= e($i['d']['label']) ?></span></td>
+        <td style="white-space:nowrap"><span class="chip <?= e($i['d']['tone']) ?>"><?= e($i['d']['label']) ?></span></td>
         <td style="text-align:right;white-space:nowrap">
           <?php if ($unpaid): ?><?= $post((int) $i['id'] . '/remind', 'Remind') ?> <?= $post((int) $i['id'] . '/paid', 'Mark paid') ?>
           <?php elseif ($i['status'] === 'draft'): ?><?= $post((int) $i['id'] . '/send', 'Send') ?>
@@ -39,44 +39,55 @@ $post = fn(string $path, string $label, string $cls = 'btn2') => '<form method="
   <?php endif; ?>
 </section>
 
-<aside class="card" aria-label="Create invoice" style="flex:1 1 340px;min-width:0;padding:24px">
-  <form method="post" action="<?= e($base) ?>/admin/invoices" style="display:flex;flex-direction:column;gap:14px">
-    <?= $csrf->field() ?>
-    <h2 style="font-size:20px;font-weight:600">Create invoice</h2>
-    <?php if ($formError): ?><p class="alert bad" role="alert" style="margin:0"><?= e($formError) ?></p><?php endif; ?>
-    <div class="fld" style="margin:0"><label for="ci">Client</label>
-      <select id="ci" name="client_id" class="field" required><option value="">Choose a client</option>
-        <?php foreach ($clients as $c): ?><option value="<?= (int) $c['id'] ?>"<?= ($old['client_id'] ?? '') === (string) $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?> (<?= e($c['email']) ?>)</option><?php endforeach; ?>
-      </select></div>
-    <?php
-    $lines = $old['lines'] ?? [];
-    while (count($lines) < 8) { $lines[] = ['desc' => '', 'qty' => '1', 'amount' => '', 'pkg' => '']; }
-    ?>
-    <div id="lines" style="display:flex;flex-direction:column;gap:12px">
-    <?php foreach ($lines as $n => $ln): ?>
-      <fieldset class="line" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;display:flex;flex-direction:column;gap:8px"<?= $n >= 3 && $ln['desc'] === '' && $ln['amount'] === '' ? ' hidden' : '' ?>>
-        <legend style="font-size:13px;color:var(--muted);padding:0 6px">Line <?= $n + 1 ?></legend>
-        <?php if ($packages): ?>
-        <select name="pkg[]" class="field" data-pkg aria-label="Fill line <?= $n + 1 ?> from a package" style="height:40px;font-size:14px">
-          <option value="">Custom line, or pick a package…</option>
-          <?php foreach ($packages as $p): foreach (['monthly' => 'price_monthly_kobo', 'yearly' => 'price_yearly_kobo'] as $cyc => $col): if ((int) $p[$col] < 1) { continue; } $val = (int) $p['id'] . ':' . $cyc; ?>
-            <option value="<?= e($val) ?>" data-desc="<?= e($p['name'] . ' hosting, ' . $cyc) ?>" data-amount="<?= e(Money::plain((int) $p[$col])) ?>"<?= ($ln['pkg'] ?? '') === $val ? ' selected' : '' ?>><?= e($p['name']) ?>, <?= e($cyc) ?> (<?= e(Money::format((int) $p[$col])) ?>)</option>
-          <?php endforeach; endforeach; ?>
-        </select>
-        <?php else: ?><input type="hidden" name="pkg[]" value=""><?php endif; ?>
-        <input name="desc[]" class="field" aria-label="Description for line <?= $n + 1 ?>" value="<?= e($ln['desc']) ?>" placeholder="<?= $n === 0 ? 'Website setup' : 'Description' ?>">
-        <div style="display:flex;gap:8px">
-          <div class="fld" style="margin:0;flex:0 0 76px"><input name="qty[]" class="field" aria-label="Quantity for line <?= $n + 1 ?>" inputmode="numeric" value="<?= e($ln['qty'] !== '' ? $ln['qty'] : '1') ?>" placeholder="Qty"></div>
-          <div class="fld" style="margin:0;flex:1"><input name="amount[]" class="field" aria-label="Price each for line <?= $n + 1 ?>, in naira" inputmode="decimal" value="<?= e($ln['amount']) ?>" placeholder="Price each ₦, e.g. 35,000"></div>
-        </div>
-      </fieldset>
-    <?php endforeach; ?>
+<?php
+$lines = $old['lines'] ?? [];
+if (!$lines) { $lines = [['desc' => '', 'qty' => '1', 'amount' => '', 'pkg' => '']]; }
+/** One line item row. $n is only a label; the script renumbers. */
+$lineRow = function (int $n, array $ln) use ($packages, $addons): void { ?>
+  <fieldset class="line">
+    <legend>Line <span data-n><?= $n ?></span></legend>
+    <select name="pkg[]" class="field" data-pkg aria-label="Fill this line from the catalog" style="height:42px;font-size:14px">
+      <option value="">Custom line, or pick from your catalog…</option>
+      <?php if ($packages): ?><optgroup label="Hosting packages">
+      <?php foreach ($packages as $p): foreach (['monthly' => 'price_monthly_kobo', 'yearly' => 'price_yearly_kobo'] as $cyc => $col): if ((int) $p[$col] < 1) { continue; } $val = (int) $p['id'] . ':' . $cyc; ?>
+        <option value="<?= e($val) ?>" data-desc="<?= e($p['name'] . ' hosting, ' . $cyc) ?>" data-amount="<?= e(Money::plain((int) $p[$col])) ?>"<?= ($ln['pkg'] ?? '') === $val ? ' selected' : '' ?>><?= e($p['name']) ?>, <?= e($cyc) ?> (<?= e(Money::format((int) $p[$col])) ?>)</option>
+      <?php endforeach; endforeach; ?></optgroup><?php endif; ?>
+      <?php if ($addons): ?><optgroup label="Add-on services">
+      <?php foreach ($addons as $x):
+        $opts = $x['billing'] === 'one_time' ? ['once' => $x['price_once_kobo']] : ['monthly' => $x['price_monthly_kobo'], 'yearly' => $x['price_yearly_kobo']];
+        foreach ($opts as $cyc => $kobo): if ((int) $kobo < 1) { continue; } $val = 'a' . (int) $x['id'] . ':' . $cyc; ?>
+        <option value="<?= e($val) ?>" data-desc="<?= e($x['name'] . ($cyc === 'once' ? '' : ', ' . $cyc)) ?>" data-amount="<?= e(Money::plain((int) $kobo)) ?>"<?= ($ln['pkg'] ?? '') === $val ? ' selected' : '' ?>><?= e($x['name']) ?><?= $cyc === 'once' ? ' (one-time' : ', ' . e($cyc) . ' (' ?><?= e(Money::format((int) $kobo)) ?>)</option>
+      <?php endforeach; endforeach; ?></optgroup><?php endif; ?>
+    </select>
+    <input name="desc[]" class="field" aria-label="Description" value="<?= e($ln['desc']) ?>" placeholder="Description, for example Website setup" style="height:42px">
+    <div class="line-nums">
+      <input name="qty[]" class="field" aria-label="Quantity" inputmode="numeric" value="<?= e($ln['qty'] !== '' ? $ln['qty'] : '1') ?>" placeholder="Qty" style="height:42px">
+      <input name="amount[]" class="field" aria-label="Price each in naira" inputmode="decimal" value="<?= e($ln['amount']) ?>" placeholder="Price each ₦, for example 35,000" style="height:42px">
     </div>
-    <button type="button" class="btn2" id="add-line" hidden>Add another line</button>
-    <div class="fld" style="margin:0"><label for="dd">Due date</label><input id="dd" name="due" type="date" class="field" value="<?= e($old['due'] ?? '') ?>" required></div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:15px"><input type="checkbox" name="send_now" value="1" checked style="accent-color:var(--primary);width:18px;height:18px">Email it to the client now</label>
-    <button class="btn" name="action" value="send" style="width:100%">Create and send invoice</button>
-    <button class="btn2" name="action" value="draft" style="width:100%" formnovalidate>Save as draft</button>
+    <button type="button" class="btn2 line-remove" data-remove style="height:34px">Remove line</button>
+  </fieldset>
+<?php };
+?>
+<dialog id="invoice-dialog" class="modal" aria-labelledby="inv-title"<?= !empty($openForm) ? ' open' : '' ?>>
+  <form method="post" action="<?= e($base) ?>/admin/invoices" class="modal-body">
+    <?= $csrf->field() ?>
+    <div class="modal-head"><h2 id="inv-title">New invoice</h2><button type="button" class="btn2" data-close style="height:36px" aria-label="Close">Close</button></div>
+    <?php if ($formError): ?><p class="alert bad" role="alert" style="margin:0"><?= e($formError) ?></p><?php endif; ?>
+    <div class="grid2">
+      <div class="fld" style="margin:0"><label for="ci">Client</label>
+        <select id="ci" name="client_id" class="field" required><option value="">Choose a client</option>
+          <?php foreach ($clients as $c): ?><option value="<?= (int) $c['id'] ?>"<?= ($old['client_id'] ?? '') === (string) $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?> (<?= e($c['email']) ?>)</option><?php endforeach; ?>
+        </select></div>
+      <div class="fld" style="margin:0"><label for="dd">Due date</label><input id="dd" name="due" type="date" class="field" value="<?= e($old['due'] ?? '') ?>" required></div>
+    </div>
+    <div id="lines" style="display:flex;flex-direction:column;gap:12px">
+      <?php foreach ($lines as $n => $ln) { $lineRow($n + 1, $ln); } ?>
+    </div>
+    <template id="line-tpl"><?php $lineRow(0, ['desc' => '', 'qty' => '1', 'amount' => '', 'pkg' => '']); ?></template>
+    <div><button type="button" class="btn2" id="add-line" hidden>+ Add line item</button><noscript><span class="muted">Turn on JavaScript to add more lines.</span></noscript></div>
+    <div class="row" style="margin:0;justify-content:flex-end">
+      <button class="btn2" name="action" value="draft" formnovalidate>Save as draft</button>
+      <button class="btn" name="action" value="send">Create and send invoice</button>
+    </div>
   </form>
-</aside>
-</div>
+</dialog>

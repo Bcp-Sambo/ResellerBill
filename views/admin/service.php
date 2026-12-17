@@ -24,6 +24,37 @@ $active = $s['status'] === 'active';
   </div>
 </section>
 
+<section class="card section" aria-label="Price">
+  <h2>Price</h2>
+  <p class="sub">What this customer pays for the hosting each <?= $s['cycle'] === 'yearly' ? 'year' : 'month' ?>. Change it for a discount or a price rise for this customer only. It applies from the next renewal invoice.</p>
+  <form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/price" class="row" style="margin-top:0"><?= $csrf->field() ?>
+    <div class="fld" style="margin:0"><label for="sp" style="position:absolute;left:-9999px">Price in naira</label><input id="sp" name="price" class="field" inputmode="decimal" value="<?= e(Money::plain((int) $s['price_kobo'])) ?>" style="width:160px" required></div>
+    <button class="btn2">Save price</button>
+  </form>
+</section>
+
+<section class="card section" aria-label="Add-on services">
+  <h2>Add-on services</h2>
+  <?php if ($addons): ?>
+  <div style="overflow-x:auto"><table><thead><tr><th>Service</th><th>Price each <?= $s['cycle'] === 'yearly' ? 'year' : 'month' ?></th><th></th></tr></thead><tbody>
+  <?php foreach ($addons as $x): ?>
+    <tr><td style="font-weight:500"><?= e($x['name']) ?></td><td><?= e(Money::format((int) $x['price_kobo'])) ?></td>
+      <td style="text-align:right"><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/addons/<?= (int) $x['id'] ?>/remove" style="display:inline"><?= $csrf->field() ?><button class="btn2" style="height:36px">Remove</button></form></td></tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <?php else: ?><p class="sub">None yet. Recurring add-ons, such as managed hosting, are added to every renewal invoice of this service.</p><?php endif; ?>
+  <?php if ($catalog): ?>
+  <form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/addons" class="row" style="margin-top:12px" data-addon-add><?= $csrf->field() ?>
+    <select name="addon_id" class="field" aria-label="Add-on service" style="height:44px;width:auto;min-width:220px" required>
+      <option value="">Add a service…</option>
+      <?php foreach ($catalog as $c): $cp = ResellerBill\Services\Addons::priceFor($c, (string) $s['cycle']); ?><option value="<?= (int) $c['id'] ?>" data-price="<?= e($cp ? Money::plain($cp) : '') ?>"><?= e($c['name']) ?><?= $cp ? ' (' . e(Money::format($cp)) . ')' : '' ?></option><?php endforeach; ?>
+    </select>
+    <input name="price" class="field" inputmode="decimal" placeholder="Price ₦ (default from catalog)" aria-label="Price in naira" style="width:220px">
+    <button class="btn2">Add</button>
+  </form>
+  <?php elseif (!$addons): ?><p class="muted"><a class="lnk" href="<?= e($base) ?>/admin/addons/new">Create a recurring add-on service</a> first.</p><?php endif; ?>
+</section>
+
 <section class="card section" aria-label="Automatic suspension">
   <h2>Automatic suspension</h2>
   <p class="sub">When a renewal invoice stays unpaid past the grace period, this service is suspended automatically. Turn it off for accounts that should never be suspended.</p>

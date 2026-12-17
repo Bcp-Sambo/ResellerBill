@@ -60,6 +60,11 @@ final class Invoicing
     {
         $due = (string) $service['next_due_date'];
         $desc = sprintf('%s hosting, %s (%s renewal)', $service['package_name'] ?? 'Hosting', $service['domain'], $service['cycle']);
+        $period = self::period($due, (string) $service['cycle']);
+        $items = [['description' => $desc, 'qty' => 1, 'unit_kobo' => (int) $service['price_kobo']] + $period];
+        foreach ($this->db->all('SELECT name, price_kobo FROM service_addons WHERE service_id = ? ORDER BY id', [$service['id']]) as $x) {
+            $items[] = ['description' => $x['name'] . ' (' . $service['cycle'] . ' renewal)', 'qty' => 1, 'unit_kobo' => (int) $x['price_kobo']] + $period;
+        }
         try {
             return $this->create([
                 'client_id' => (int) $service['client_id'],
@@ -68,7 +73,7 @@ final class Invoicing
                 'status' => 'sent',
                 'due_date' => $due,
                 'renewal_for' => $due,
-                'items' => [['description' => $desc, 'qty' => 1, 'unit_kobo' => (int) $service['price_kobo']] + self::period($due, (string) $service['cycle'])],
+                'items' => $items,
             ]);
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {

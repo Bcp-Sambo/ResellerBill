@@ -1,25 +1,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Invoice form: choosing a package fills the line, and "Add another line" reveals the spare rows.
+// Invoices page: the "New invoice" popup, line items you add and remove, and filling a line from the catalog.
 (function () {
-  document.querySelectorAll('select[data-pkg]').forEach(function (sel) {
-    sel.addEventListener('change', function () {
-      var opt = sel.options[sel.selectedIndex];
-      if (!opt || !opt.getAttribute('data-desc')) { return; }
-      var box = sel.closest('.line');
-      box.querySelector('input[name="desc[]"]').value = opt.getAttribute('data-desc');
-      box.querySelector('input[name="amount[]"]').value = opt.getAttribute('data-amount');
-      var qty = box.querySelector('input[name="qty[]"]');
-      if (!qty.value) { qty.value = '1'; }
-    });
-  });
+  var dlg = document.getElementById('invoice-dialog');
+  if (!dlg) { return; }
+  var lines = document.getElementById('lines');
   var add = document.getElementById('add-line');
-  if (add) {
-    var spare = function () { return Array.prototype.slice.call(document.querySelectorAll('.line[hidden]')); };
-    if (spare().length) { add.hidden = false; }
-    add.addEventListener('click', function () {
-      var next = spare()[0];
-      if (next) { next.hidden = false; next.querySelector('input[name="desc[]"]').focus(); }
-      if (!spare().length) { add.hidden = true; }
+
+  function renumber() {
+    var rows = lines.querySelectorAll('.line');
+    rows.forEach(function (row, i) {
+      row.querySelector('[data-n]').textContent = String(i + 1);
+      row.querySelector('[data-remove]').hidden = rows.length < 2; // the last line cannot be removed
     });
   }
+  function fromCatalog(sel) {
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.getAttribute('data-desc')) { return; }
+    var row = sel.closest('.line');
+    row.querySelector('input[name="desc[]"]').value = opt.getAttribute('data-desc');
+    row.querySelector('input[name="amount[]"]').value = opt.getAttribute('data-amount');
+    var qty = row.querySelector('input[name="qty[]"]');
+    if (!qty.value) { qty.value = '1'; }
+  }
+  lines.addEventListener('change', function (e) { if (e.target.matches('select[data-pkg]')) { fromCatalog(e.target); } });
+  lines.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-remove]');
+    if (!b) { return; }
+    var row = b.closest('.line');
+    if (lines.querySelectorAll('.line').length > 1) { row.remove(); renumber(); }
+  });
+  add.hidden = false;
+  add.addEventListener('click', function () {
+    var tpl = document.getElementById('line-tpl');
+    lines.appendChild(tpl.content.cloneNode(true));
+    renumber();
+    var rows = lines.querySelectorAll('.line');
+    rows[rows.length - 1].querySelector('select').focus();
+  });
+  renumber();
+
+  function openIt() { if (!dlg.open) { dlg.showModal(); } else { dlg.close(); dlg.showModal(); } }
+  document.querySelectorAll('[data-open-invoice]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); openIt(); });
+  });
+  dlg.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
+  // Clicking the dark area around the popup closes it.
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) { dlg.close(); } });
+  // The server sends the popup already open after a mistake, so the message is visible.
+  if (dlg.hasAttribute('open')) { openIt(); }
 })();
