@@ -91,9 +91,9 @@ final class ImporterTest extends DbTestCase
     public function testImportingTwiceCreatesNoDuplicates(): void
     {
         [$db, , $imp] = $this->setup2();
-        $first = $imp->importAccounts('monthly', '2027-01-15', ['alice', 'alice2', 'carol'], []);
+        $first = $this->import($imp, 'monthly', '2027-01-15', ['alice', 'alice2', 'carol'], []);
         $this->assertSame(3, $first['imported']);
-        $second = $imp->importAccounts('monthly', '2027-01-15', ['alice', 'alice2', 'carol'], []);
+        $second = $this->import($imp, 'monthly', '2027-01-15', ['alice', 'alice2', 'carol'], []);
         $this->assertSame(0, $second['imported']);
         $this->assertSame(3, $second['already']);
         $this->assertSame(3, (int) $db->value('SELECT COUNT(*) FROM services'));
@@ -105,8 +105,8 @@ final class ImporterTest extends DbTestCase
         [$db, $http, $imp] = $this->setup2();
         $imp->preview();
         $imp->savePackages(['Starter'], ['Starter' => '1'], [], []);
-        $imp->importAccounts('yearly', '2027-01-15', ['alice', 'bob', 'carol'], ['bob' => 'bob@x.com']);
-        $imp->importAccounts('yearly', '2027-01-15', ['alice', 'bob', 'carol'], []);
+        $this->import($imp, 'yearly', '2027-01-15', ['alice', 'bob', 'carol'], ['bob' => 'bob@x.com']);
+        $this->import($imp, 'yearly', '2027-01-15', ['alice', 'bob', 'carol'], []);
         $this->assertTrue($http->functions !== [], 'WHM was read');
         foreach ($http->functions as $fn) {
             $this->assertTrue(in_array($fn, ['listaccts', 'listpkgs'], true), "unexpected WHM call: $fn");
@@ -116,12 +116,12 @@ final class ImporterTest extends DbTestCase
     public function testAccountWithoutEmailIsSkippedUntilAnEmailIsTyped(): void
     {
         [$db, , $imp] = $this->setup2();
-        $r = $imp->importAccounts('monthly', '2027-01-15', ['bob'], []);
+        $r = $this->import($imp, 'monthly', '2027-01-15', ['bob'], []);
         $this->assertSame(1, $r['missing_email']);
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM services'));
-        $bad = $imp->importAccounts('monthly', '2027-01-15', ['bob'], ['bob' => 'not-an-email']);
+        $bad = $this->import($imp, 'monthly', '2027-01-15', ['bob'], ['bob' => 'not-an-email']);
         $this->assertSame(1, $bad['missing_email']);
-        $ok = $imp->importAccounts('monthly', '2027-01-15', ['bob'], ['bob' => 'Bob@Example.com']);
+        $ok = $this->import($imp, 'monthly', '2027-01-15', ['bob'], ['bob' => 'Bob@Example.com']);
         $this->assertSame(1, $ok['imported']);
         $this->assertSame('bob@example.com', $db->value('SELECT email FROM clients'));
     }
@@ -130,7 +130,7 @@ final class ImporterTest extends DbTestCase
     {
         [$db, , $imp] = $this->setup2();
         $imp->savePackages(['Legacy'], ['Legacy' => '3,500'], ['Legacy' => '35,000'], ['Legacy']);
-        $imp->importAccounts('yearly', '2027-03-01', ['carol'], []);
+        $this->import($imp, 'yearly', '2027-03-01', ['carol'], []);
         $s = $db->one("SELECT * FROM services WHERE cpanel_user = 'carol'");
         $this->assertSame('suspended', $s['status']);
         $this->assertSame('carol.ng', $s['domain']);
@@ -143,7 +143,7 @@ final class ImporterTest extends DbTestCase
     public function testUnmatchedPackageIsAddedHiddenAndUnpriced(): void
     {
         [$db, , $imp] = $this->setup2();
-        $imp->importAccounts('monthly', '2027-01-15', ['alice'], []);
+        $this->import($imp, 'monthly', '2027-01-15', ['alice'], []);
         $p = $db->one("SELECT * FROM packages WHERE whm_plan = 'Starter'");
         $this->assertSame(0, (int) $p['orderable']);
         $this->assertSame(null, $p['price_monthly_kobo']);
@@ -154,7 +154,7 @@ final class ImporterTest extends DbTestCase
     public function testBrowserCannotImportAnAccountThatIsNotOnWhm(): void
     {
         [$db, , $imp] = $this->setup2();
-        $r = $imp->importAccounts('monthly', '2027-01-15', ['root', 'alice'], []);
+        $r = $this->import($imp, 'monthly', '2027-01-15', ['root', 'alice'], []);
         $this->assertSame(1, $r['not_found']);
         $this->assertSame(1, $r['imported']);
     }
@@ -162,7 +162,7 @@ final class ImporterTest extends DbTestCase
     public function testPreviewShowsOnlyNotYetImportedAccountsWithMatchChips(): void
     {
         [$db, , $imp] = $this->setup2();
-        $imp->importAccounts('monthly', '2027-01-15', ['alice'], []);
+        $this->import($imp, 'monthly', '2027-01-15', ['alice'], []);
         $p = $imp->preview();
         $this->assertSame(4, $p['total_accounts']);
         $this->assertSame(1, $p['imported_accounts']);
@@ -178,8 +178,58 @@ final class ImporterTest extends DbTestCase
     public function testInvalidCycleOrDateIsRejected(): void
     {
         [, , $imp] = $this->setup2();
-        $this->expectException(\InvalidArgumentException::class, fn() => $imp->importAccounts('weekly', '2027-01-15', ['alice'], []));
-        $this->expectException(\InvalidArgumentException::class, fn() => $imp->importAccounts('monthly', '15/01/2027', ['alice'], []));
-        $this->expectException(\InvalidArgumentException::class, fn() => $imp->importAccounts('monthly', '2027-02-30', ['alice'], []));
+        $this->expectException(\InvalidArgumentException::class, fn() => $this->import($imp, 'weekly', '2027-01-15', ['alice'], []));
+        $this->expectException(\InvalidArgumentException::class, fn() => $this->import($imp, 'monthly', '15/01/2027', ['alice'], []));
+        $this->expectException(\InvalidArgumentException::class, fn() => $this->import($imp, 'monthly', '2027-02-30', ['alice'], []));
+    }
+
+    /** Imports with one cycle and one due date for every selected account (the old bulk behaviour), through the per-account API. */
+    private function import(Importer $imp, string $cycle, string $due, array $selected, array $emails): array
+    {
+        $cycles = array_fill_keys($selected, $cycle);
+        $dues = array_fill_keys($selected, $due);
+        return $imp->importAccounts($selected, $cycles, $dues, $emails);
+    }
+
+    public function testEachAccountKeepsItsOwnCycleDateAndPriceAndBadRowsImportNothing(): void
+    {
+        [$db, , $imp] = $this->setup2();
+        $imp->savePackages(['Starter'], ['Starter' => '2,500'], ['Starter' => '27,000'], []);
+        $res = $imp->importAccounts(['alice', 'alice2'], ['alice' => 'yearly', 'alice2' => 'monthly'], ['alice' => '2027-03-10', 'alice2' => '2027-02-01'], []);
+        $this->assertSame(2, $res['imported']);
+        $a = $db->one("SELECT cycle, next_due_date, price_kobo FROM services WHERE cpanel_user = 'alice'");
+        $b = $db->one("SELECT cycle, next_due_date, price_kobo FROM services WHERE cpanel_user = 'alice2'");
+        $this->assertSame(['yearly', '2027-03-10'], [$a['cycle'], $a['next_due_date']]);
+        $this->assertSame(['monthly', '2027-02-01'], [$b['cycle'], $b['next_due_date']]);
+        $this->assertTrue((int) $a['price_kobo'] !== (int) $b['price_kobo'], 'price follows each row\'s cycle');
+    }
+
+    public function testMissingDateOnAnySelectedRowStopsTheWholeImport(): void
+    {
+        [$db, , $imp] = $this->setup2();
+        $this->expectException(\InvalidArgumentException::class, fn() => $imp->importAccounts(['alice', 'alice2'], ['alice' => 'yearly', 'alice2' => 'yearly'], ['alice' => '2027-03-10'], []));
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM services'), 'nothing imported');
+    }
+
+    public function testYearlyPriceDefaultsToTwelveMonthsButATypedPriceWins(): void
+    {
+        [$db, , $imp] = $this->setup2();
+        $imp->savePackages(['Starter'], ['Starter' => '2,500'], ['Starter' => ''], ['Starter']);
+        $p = $db->one("SELECT price_monthly_kobo, price_yearly_kobo, orderable FROM packages WHERE whm_plan = 'Starter'");
+        $this->assertSame([250000, 3000000, 1], [(int) $p['price_monthly_kobo'], (int) $p['price_yearly_kobo'], (int) $p['orderable']]);
+        $imp->savePackages(['Starter'], ['Starter' => '2,500'], ['Starter' => '27,000'], ['Starter']);
+        $this->assertSame(2700000, (int) $db->value("SELECT price_yearly_kobo FROM packages WHERE whm_plan = 'Starter'"));
+    }
+
+    public function testSuggestedDueDateIsTheNextAnniversary(): void
+    {
+        $created = strtotime('2025-01-20 10:00:00 UTC');
+        $this->assertSame('2027-01-20', Importer::suggestDue($created, 'yearly', '2026-12-17'));
+        $this->assertSame('2027-01-20', Importer::suggestDue($created, 'yearly', '2027-01-20')); // today counts
+        $this->assertSame('2028-01-20', Importer::suggestDue($created, 'yearly', '2027-01-21'));
+        $this->assertSame('2026-12-20', Importer::suggestDue($created, 'monthly', '2026-12-17'));
+        $this->assertSame('2027-01-20', Importer::suggestDue($created, 'monthly', '2026-12-21'));
+        $this->assertSame('2027-02-28', Importer::suggestDue(strtotime('2025-01-31 10:00:00 UTC'), 'monthly', '2027-02-01'), 'day 31 clamps to month end');
+        $this->assertSame(null, Importer::suggestDue(0, 'yearly', '2026-12-17'));
     }
 }

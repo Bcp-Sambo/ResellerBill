@@ -32,7 +32,7 @@ $tab = fn(string $key, string $label): string =>
   <p style="font-size:15px;color:var(--text2)">Import packages first so accounts can be matched to a plan. Set what you charge and choose which packages customers can order.</p>
   <?php if (!$pk): ?><p class="alert warn">WHM has no packages for this reseller.</p><?php else: ?>
   <div style="overflow-x:auto"><table>
-    <thead><tr><th style="width:36px"><span style="position:absolute;left:-9999px">Select</span></th><th>WHM package</th><th>Disk</th><th>Email</th><th>Used by</th><th>Monthly ₦</th><th>Yearly ₦</th><th>Orderable</th></tr></thead>
+    <thead><tr><th style="width:36px"><span style="position:absolute;left:-9999px">Select</span></th><th>WHM package</th><th>Disk</th><th>Email</th><th>Used by</th><th>Monthly ₦</th><th>Yearly ₦ <span class="muted" style="font-weight:400">(12 × monthly)</span></th><th>Orderable</th></tr></thead>
     <tbody>
     <?php foreach ($pk as $i => $p): $n = e($p['name']); ?>
       <tr>
@@ -41,15 +41,15 @@ $tab = fn(string $key, string $label): string =>
         <td><?= e($disk($p['disk_mb'])) ?></td>
         <td><?= e($count($p['email_accounts'])) ?></td>
         <td><?= (int) $p['used'] ?> account<?= $p['used'] === 1 ? '' : 's' ?></td>
-        <td><input class="field" name="monthly[<?= $n ?>]" aria-label="<?= $n ?> monthly" inputmode="decimal" value="<?= e(Money::plain($p['monthly_kobo'])) ?>" placeholder="Set price" style="height:40px;width:112px;font-size:14px"></td>
-        <td><input class="field" name="yearly[<?= $n ?>]" aria-label="<?= $n ?> yearly" inputmode="decimal" value="<?= e(Money::plain($p['yearly_kobo'])) ?>" placeholder="Set price" style="height:40px;width:112px;font-size:14px"></td>
+        <td><input class="field" name="monthly[<?= $n ?>]" data-monthly-input aria-label="<?= $n ?> monthly" inputmode="decimal" value="<?= e(Money::plain($p['monthly_kobo'])) ?>" placeholder="Set price" style="height:40px;width:112px;font-size:14px"></td>
+        <td><input class="field" name="yearly[<?= $n ?>]" data-yearly-input <?= $p['yearly_kobo'] !== null && $p['monthly_kobo'] !== null && $p['yearly_kobo'] !== $p['monthly_kobo'] * 12 ? 'data-manual="1" ' : '' ?>aria-label="<?= $n ?> yearly" inputmode="decimal" value="<?= e(Money::plain($p['yearly_kobo'])) ?>" placeholder="Set price" style="height:40px;width:112px;font-size:14px"></td>
         <td><input type="checkbox" name="orderable[]" value="<?= $n ?>" aria-label="Show <?= $n ?> on order page" style="width:18px;height:18px;accent-color:var(--primary)"<?= $p['orderable'] ? ' checked' : '' ?>></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table></div>
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-    <span class="muted">Unpriced packages stay hidden from customers.</span>
+    <span class="muted">Yearly fills in as 12 × the monthly price. Type your own yearly price to give a discount. Unpriced packages stay hidden from customers.</span>
     <button class="btn">Import selected packages and continue</button>
   </div>
   <?php endif; ?>
@@ -61,15 +61,19 @@ $tab = fn(string $key, string $label): string =>
   <?php if (!$ac): ?>
     <p class="alert ok" style="margin:0">Every account on WHM is already imported.</p>
   <?php else: ?>
-  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-    <div style="display:flex;flex-direction:column;gap:6px"><label for="bulk-cycle" style="font-size:13px;color:var(--muted)">Billing cycle</label>
-      <select id="bulk-cycle" name="cycle" class="field" style="height:40px;width:130px;font-size:14px"><option value="yearly">Yearly</option><option value="monthly">Monthly</option></select></div>
-    <div style="display:flex;flex-direction:column;gap:6px"><label for="bulk-due" style="font-size:13px;color:var(--muted)">Next due date</label>
-      <input id="bulk-due" name="due" type="date" class="field" style="height:40px;width:170px;font-size:14px" required></div>
-    <span class="muted" style="max-width:360px">Applied to every selected account. The first renewal invoice is created 7 days before this date.</span>
-  </div>
+  <p style="margin:0;font-size:15px;color:var(--text2)">Every account has its own billing cycle and next due date. We suggest the due date from the day the account was created on WHM (its next anniversary), so check it and change any that are wrong. The first renewal invoice is created 7 days or more before the due date.</p>
+  <details style="border:1px solid var(--line);border-radius:12px;padding:12px 16px">
+    <summary style="cursor:pointer;font-weight:500">Set the same cycle or date for many accounts at once</summary>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:12px">
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="bulk-cycle" style="font-size:13px;color:var(--muted)">Billing cycle</label>
+        <select id="bulk-cycle" class="field" style="height:40px;width:130px;font-size:14px"><option value="">Leave as is</option><option value="yearly">Yearly</option><option value="monthly">Monthly</option></select></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><label for="bulk-due" style="font-size:13px;color:var(--muted)">Next due date</label>
+        <input id="bulk-due" type="date" class="field" style="height:40px;width:170px;font-size:14px"></div>
+      <button type="button" class="btn2" id="bulk-apply" style="height:40px">Apply to ticked accounts</button>
+    </div>
+  </details>
   <div style="overflow-x:auto"><table>
-    <thead><tr><th style="width:36px"><input type="checkbox" id="select-all" aria-label="Select all" style="width:18px;height:18px;accent-color:var(--primary)"></th><th>cPanel user</th><th>Domain</th><th>Contact email</th><th>Package</th><th>Price</th><th>Match</th></tr></thead>
+    <thead><tr><th style="width:36px"><input type="checkbox" id="select-all" aria-label="Select all" style="width:18px;height:18px;accent-color:var(--primary)"></th><th>cPanel user</th><th>Domain</th><th>Contact email</th><th>Package</th><th>Billing cycle</th><th>Next due date</th><th>Price</th><th>Match</th></tr></thead>
     <tbody>
     <?php foreach ($ac as $i => $a): $u = e($a['user']); $m = $a['monthly_kobo']; $y = $a['yearly_kobo']; ?>
       <tr>
@@ -80,7 +84,9 @@ $tab = fn(string $key, string $label): string =>
           <input class="field" type="email" name="email[<?= $u ?>]" data-needs-email data-box="box_<?= $i ?>" aria-label="Email for <?= $u ?>" placeholder="No email on WHM, type one" style="height:40px;font-size:14px;min-width:200px">
         <?php else: ?><?= e($a['email']) ?><?php endif; ?></td>
         <td><?= e($a['plan'] !== '' ? $a['plan'] : '(none)') ?></td>
-        <td data-monthly="<?= e($m ? Money::format($m) : 'Not set') ?>" data-yearly="<?= e($y ? Money::format($y) : 'Not set') ?>"><?= e($y ? Money::format($y) : 'Not set') ?></td>
+        <td><select class="field" name="cycle[<?= $u ?>]" aria-label="Billing cycle for <?= $u ?>" data-cycle data-row="<?= $i ?>" style="height:40px;width:110px;font-size:14px"><option value="yearly">Yearly</option><option value="monthly">Monthly</option></select></td>
+        <td><input class="field" type="date" name="due[<?= $u ?>]" aria-label="Next due date for <?= $u ?>" data-due data-row="<?= $i ?>" data-due-monthly="<?= e((string) $a['due_monthly']) ?>" data-due-yearly="<?= e((string) $a['due_yearly']) ?>" value="<?= e((string) $a['due_yearly']) ?>" style="height:40px;width:150px;font-size:14px"><?php if ($a['due_yearly'] === null): ?><div class="muted" style="font-size:12px">WHM gave no start date</div><?php endif; ?></td>
+        <td data-price data-row="<?= $i ?>" data-monthly="<?= e($m ? Money::format($m) : 'Not set') ?>" data-yearly="<?= e($y ? Money::format($y) : 'Not set') ?>"><?= e($y ? Money::format($y) : 'Not set') ?></td>
         <td>
           <?php if ($a['needs_email']): ?><span class="chip warn">Needs email</span>
           <?php elseif ($a['client_id'] !== null): ?><span class="chip ok">Existing client</span>
@@ -92,7 +98,7 @@ $tab = fn(string $key, string $label): string =>
     </tbody>
   </table></div>
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-    <span class="muted">Accounts missing an email are skipped until you type one. Prices come from the package.</span>
+    <span class="muted">Ticked accounts need a due date. Accounts missing an email are skipped until you type one. Prices come from the package.</span>
     <button class="btn">Import selected accounts</button>
   </div>
   <?php endif; ?>

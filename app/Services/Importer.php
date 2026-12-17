@@ -21,8 +21,9 @@ final class Importer
      * Everything the import screen shows.
      * @return array{packages:array, accounts:array, total_accounts:int, imported_accounts:int}
      */
-    public function preview(): array
+    public function preview(?string $today = null): array
     {
+        $today ??= date('Y-m-d');
         $whmPackages = $this->whm->listPackages();
         $whmAccounts = $this->whm->listAccounts();
 
@@ -62,6 +63,8 @@ final class Importer
                 'client_id' => $a['email'] !== '' ? ($clients[strtolower($a['email'])] ?? null) : null,
                 'monthly_kobo' => isset($pkg['price_monthly_kobo']) ? (int) $pkg['price_monthly_kobo'] : null,
                 'yearly_kobo' => isset($pkg['price_yearly_kobo']) ? (int) $pkg['price_yearly_kobo'] : null,
+                'due_monthly' => self::suggestDue((int) $a['created'], 'monthly', $today),
+                'due_yearly' => self::suggestDue((int) $a['created'], 'yearly', $today),
             ];
         }
         return [
@@ -98,6 +101,9 @@ final class Importer
                 $errors[] = "The price for $plan is not a valid amount.";
                 continue;
             }
+            if ($y === '' && $mk !== null && $mk > 0) {
+                $yk = $mk * 12; // yearly defaults to twelve months; type a yearly price to give a discount
+            }
             $priced = ($mk ?? 0) > 0 || ($yk ?? 0) > 0;
             $rows[] = [$byName[$plan], $mk, $yk, $priced && in_array($plan, $orderable, true) ? 1 : 0];
         }
@@ -119,21 +125,56 @@ final class Importer
     }
 
     /**
-     * Imports the selected cPanel users. Domain, plan and suspended state come from WHM, never from the browser.
+     * The next billing date for an account that began at $createdUnix: its next monthly or yearly anniversary on or after $today.
+     * A starting guess for the admin to confirm; null when WHM does not tell us when the account started.
+     */
+    public static function suggestDue(int $createdUnix, string $cycle, string $today): ?string
+    {
+        if ($createdUnix <= 0) {
+            return null;
+        }
+        $start = (new \DateTimeImmutable('@' . $createdUnix));
+        $day = (int) $start->format('j');
+        $t = new \DateTimeImmutable($today);
+        $clamp = fn(int $y, int $m): string => sprintf('%04d-%02d-%02d', $y, $m, min($day, (int) (new \DateTimeImmutable(sprintf('%04d-%02d-01', $y, $m)))->format('t')));
+        if ($cycle === 'yearly') {
+            $m = (int) $start->format('n');
+            $c = $clamp((int) $t->format('Y'), $m);
+            return $c >= $today ? $c : $clamp((int) $t->format('Y') + 1, $m);
+        }
+        $y = (int) $t->format('Y');
+        $m = (int) $t->format('n');
+        $c = $clamp($y, $m);
+        if ($c >= $today) {
+            return $c;
+        }
+        return $m === 12 ? $clamp($y + 1, 1) : $clamp($y, $m + 1);
+    }
+
+    /**
+     * Imports the selected cPanel users, each with its own billing cycle and next due date.
+     * Domain, plan and suspended state come from WHM, never from the browser.
+     * Nothing is imported if any selected account has a missing or invalid cycle or date.
      * Safe to run again: users already imported are skipped.
-     * @param string[] $selected cPanel usernames; $emails: user => email typed for accounts WHM has no email for
+     * @param string[] $selected cPanel usernames
+     * @param array<string,string> $cycles user => monthly|yearly;  $dues: user => Y-m-d;  $emails: user => email typed for accounts WHM has no email for
      * @return array{imported:int, already:int, missing_email:int, not_found:int}
      */
-    public function importAccounts(string $cycle, string $dueDate, array $selected, array $emails): array
+    public function importAccounts(array $selected, array $cycles, array $dues, array $emails): array
     {
-        if (!in_array($cycle, ['monthly', 'yearly'], true)) {
-            throw new \InvalidArgumentException('Choose monthly or yearly billing.');
+        foreach (array_unique($selected) as $user) {
+            if (!is_string($user)) {
+                continue;
+            }
+            if (!in_array($cycles[$user] ?? '', ['monthly', 'yearly'], true)) {
+                throw new \InvalidArgumentException("Choose monthly or yearly billing for $user.");
+            }
+            $due = (string) ($dues[$user] ?? '');
+            $d = \DateTime::createFromFormat('!Y-m-d', $due);
+            if ($d === false || $d->format('Y-m-d') !== $due) {
+                throw new \InvalidArgumentException("Enter the next due date for $user. Nothing was imported.");
+            }
         }
-        $d = \DateTime::createFromFormat('!Y-m-d', $dueDate);
-        if ($d === false || $d->format('Y-m-d') !== $dueDate) {
-            throw new \InvalidArgumentException('Enter the next due date.');
-        }
-
         $whm = [];
         foreach ($this->whm->listAccounts() as $a) {
             $whm[$a['user']] = $a;
@@ -156,6 +197,8 @@ final class Importer
                 continue;
             }
             try {
+                $cycle = $cycles[$user];
+                $dueDate = $dues[$user];
                 $this->db->transaction(function (Db $db) use ($a, $email, $cycle, $dueDate): void {
                     $pkgId = $this->ensurePackage($db, $a['plan']);
                     $pkg = $db->one('SELECT price_monthly_kobo, price_yearly_kobo FROM packages WHERE id = ?', [$pkgId]);

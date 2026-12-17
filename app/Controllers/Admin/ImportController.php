@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ResellerBill\Controllers\Admin;
 
 use ResellerBill\Core\Flash;
+use ResellerBill\Core\Format;
 use ResellerBill\Core\Request;
 use ResellerBill\Core\Response;
 use ResellerBill\Services\Importer;
@@ -23,7 +24,7 @@ final class ImportController extends BaseController
             $data['problem'] = 'WHM is not connected yet. Add your WHM host, username and token in Settings first.';
         } else {
             try {
-                $data['preview'] = (new Importer($this->app->db(), $whm))->preview();
+                $data['preview'] = (new Importer($this->app->db(), $whm))->preview(Format::today((string) $this->app->settings()->get('timezone', 'Africa/Lagos')));
             } catch (\Throwable $e) {
                 $data['problem'] = \ResellerBill\Services\Installer::explainWhmError($e->getMessage());
             }
@@ -67,9 +68,9 @@ final class ImportController extends BaseController
         }
         try {
             $res = $importer->importAccounts(
-                $r->input('cycle'),
-                $r->input('due'),
                 $this->list($r->post['selected'] ?? []),
+                $this->map($r->post['cycle'] ?? []),
+                $this->map($r->post['due'] ?? []),
                 $this->map($r->post['email'] ?? []),
             );
         } catch (\InvalidArgumentException $e) {

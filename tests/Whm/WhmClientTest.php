@@ -30,14 +30,14 @@ final class WhmClientTest extends TestCase
     public function testListAccountsReturnsUserDomainEmailPlanSuspended(): void
     {
         $json = json_encode(['metadata' => ['result' => 1], 'data' => ['acct' => [
-            ['user' => 'alice', 'domain' => 'alice.com', 'email' => 'a@x.com', 'plan' => 'Starter', 'suspended' => 0],
+            ['user' => 'alice', 'domain' => 'alice.com', 'email' => 'a@x.com', 'plan' => 'Starter', 'suspended' => 0, 'unix_startdate' => 1700000000],
             ['user' => 'bob', 'domain' => 'bob.ng', 'email' => '*unknown*', 'plan' => 'Pro', 'suspended' => 1],
         ]]]);
         $http = new FakeHttp(200, $json);
         $rows = $this->client($http)->listAccounts();
         $this->assertSame([
-            ['user' => 'alice', 'domain' => 'alice.com', 'email' => 'a@x.com', 'plan' => 'Starter', 'suspended' => false],
-            ['user' => 'bob', 'domain' => 'bob.ng', 'email' => '', 'plan' => 'Pro', 'suspended' => true],
+            ['user' => 'alice', 'domain' => 'alice.com', 'email' => 'a@x.com', 'plan' => 'Starter', 'suspended' => false, 'created' => 1700000000],
+            ['user' => 'bob', 'domain' => 'bob.ng', 'email' => '', 'plan' => 'Pro', 'suspended' => true, 'created' => 0],
         ], $rows);
         $this->assertTrue(str_starts_with($http->calls[0]['url'], 'https://host.example.com:2087/json-api/listaccts?api.version=1'));
         $this->assertTrue(in_array('Authorization: whm reseller1:TOKEN123', $http->calls[0]['headers'], true));

@@ -13,7 +13,7 @@ final class WhmClient
         private Http $http,
     ) {}
 
-    /** @return array<int, array{user:string, domain:string, email:string, plan:string, suspended:bool}> */
+    /** @return array<int, array{user:string, domain:string, email:string, plan:string, suspended:bool, created:int}> */
     public function listAccounts(): array
     {
         $data = $this->call('listaccts');
@@ -26,6 +26,7 @@ final class WhmClient
                 'email' => $email === '*unknown*' ? '' : $email,
                 'plan' => (string) ($a['plan'] ?? ''),
                 'suspended' => !empty($a['suspended']),
+                'created' => (int) ($a['unix_startdate'] ?? 0), // unix time the account was created on WHM, 0 if unknown
             ];
         }
         return $rows;
