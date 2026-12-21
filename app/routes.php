@@ -81,6 +81,8 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/drift/run', fn($r) => (new ServicesController($app))->driftNow($r));
     $router->post('/admin/scheduler/run', fn($r) => (new SchedulerController($app))->runNow($r));
     // Customer portal
+    // The home address: send visitors to their portal, which asks them to log in first.
+    $router->get('/', fn($r) => \ResellerBill\Core\Response::redirect($r->url('portal')));
     $router->get('/login', fn($r) => (new PortalAuth($app))->showLogin($r));
     $router->post('/login', fn($r) => (new PortalAuth($app))->requestLink($r));
     $router->post('/login/password', fn($r) => (new PortalAuth($app))->password($r));

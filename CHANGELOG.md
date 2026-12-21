@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Fix: the home address (for example https://billing.example.com/) showed "page not found" after installing. It now sends visitors to the customer portal, which asks them to log in.
+
 ## 1.0.0
 
 First release.
