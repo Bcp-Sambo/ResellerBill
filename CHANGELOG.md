@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- New: "Test cron job" button in Settings. It tells you whether the cPanel cron job is really running (visits to the site and the Run now button do not count, so a missing cron job cannot hide).
+
 ## 1.1.0
 
 - New: update from the admin area (Settings → Updates). It checks GitHub twice a day, shows the release notes, and installs a new version after you confirm your password. Every update is verified against the publisher's digital signature, backed up first, swapped in with the site paused for a few seconds, and rolled back automatically if anything fails. Data, settings, uploads, `config.php` and any existing `.htaccess` are never touched.

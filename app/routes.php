@@ -62,6 +62,7 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/invoices/{id}/remind', fn($r, $p) => (new InvoicesController($app))->remind($r, $p));
     $router->post('/admin/invoices/{id}/send', fn($r, $p) => (new InvoicesController($app))->send($r, $p));
     $router->post('/admin/orders/{id}/retry', fn($r, $p) => (new OrdersController($app))->retry($r, $p));
+    $router->post('/admin/settings/test-cron', fn($r) => (new SettingsController($app))->testCron($r));
     $router->post('/admin/settings/test-paystack', fn($r) => (new SettingsController($app))->testPaystack($r));
     $router->get('/terms', fn($r) => (new TermsController($app))->show($r));
     $router->get('/admin/emails', fn($r) => (new EmailsController($app))->index($r));

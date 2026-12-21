@@ -95,6 +95,32 @@ final class SchedulerTest extends DbTestCase
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM locks'));
     }
 
+    public function testCronCheckOnlyCountsTheRealCronJob(): void
+    {
+        $db = $this->freshDb();
+        $s = new Settings($db, new Crypto(Crypto::generateKey()));
+        $now = strtotime('2026-12-17 12:00:00 UTC');
+        $this->assertTrue(!Scheduler::cronCheck($s, $now)['ok'], 'never ran');
+        $s->set('last_cron_at', '2026-12-17 11:58:00'); // a page-visit run only
+        $r = Scheduler::cronCheck($s, $now);
+        $this->assertTrue(!$r['ok'] && str_contains($r['message'], 'visits'), 'visit runs do not count as cron');
+        $s->set('last_real_cron_at', '2026-12-17 11:56:00');
+        $this->assertTrue(Scheduler::cronCheck($s, $now)['ok'], 'recent cron run passes');
+        $s->set('last_real_cron_at', '2026-12-17 10:00:00');
+        $this->assertTrue(!Scheduler::cronCheck($s, $now)['ok'], 'stale cron run fails');
+    }
+
+    public function testSchedulerRecordsWhoRanIt(): void
+    {
+        $db = $this->freshDb();
+        $s = new Settings($db, new Crypto(Crypto::generateKey()));
+        $sch = new Scheduler($db, $s, sys_get_temp_dir(), ['a' => fn() => 'ok']);
+        $sch->run('visit');
+        $this->assertTrue($s->get('last_real_cron_at') === null, 'a visit is not the cron job');
+        $sch->run('cron');
+        $this->assertTrue($s->get('last_real_cron_at') !== null, 'the cron entry point is recorded');
+    }
+
     public function testStatusTextAndLazyCronTiming(): void
     {
         $db = $this->freshDb();

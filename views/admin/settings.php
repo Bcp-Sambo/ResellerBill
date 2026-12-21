@@ -138,6 +138,7 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
     <form method="post" action="<?= e($base) ?>/admin/settings/test-email" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Send test email to me</button></form>
     <form method="post" action="<?= e($base) ?>/admin/settings/test-paystack" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test Paystack key</button></form>
     <form method="post" action="<?= e($base) ?>/admin/settings/test-whm" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test WHM connection</button></form>
+    <form method="post" action="<?= e($base) ?>/admin/settings/test-cron" data-test-form><?= $csrf->field() ?><button class="btn2" data-test>Test cron job</button></form>
   </div>
   <div class="status" data-status-shared hidden role="status" aria-live="polite"></div>
 </section>

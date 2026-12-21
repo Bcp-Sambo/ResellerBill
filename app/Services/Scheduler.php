@@ -22,8 +22,11 @@ final class Scheduler
     /** @param array<string, callable():mixed> $jobs name => job */
     public function __construct(private Db $db, private Settings $settings, private string $logDir, private array $jobs) {}
 
-    /** @return array{ran:bool, results:array<string,string>} */
-    public function run(): array
+    /**
+     * @param string $via who started this run: "cron" (the cPanel job), "visit" (page-visit fallback) or "manual" (Run now button)
+     * @return array{ran:bool, results:array<string,string>}
+     */
+    public function run(string $via = 'manual'): array
     {
         if (!$this->acquireLock()) {
             return ['ran' => false, 'results' => []];
@@ -39,7 +42,11 @@ final class Scheduler
                     $this->recordFailure($name, $e);
                 }
             }
-            $this->settings->set('last_cron_at', gmdate('Y-m-d H:i:s'));
+            $now = gmdate('Y-m-d H:i:s');
+            $this->settings->set('last_cron_at', $now);
+            if ($via === 'cron') {
+                $this->settings->set('last_real_cron_at', $now); // only the cPanel job sets this, so the test can tell it apart
+            }
         } finally {
             $this->db->run('DELETE FROM locks WHERE name = ?', [self::LOCK_NAME]);
         }
@@ -69,6 +76,30 @@ final class Scheduler
         } catch (\Throwable) {
             // the file log above is enough
         }
+    }
+
+    /**
+     * Answers "is the cPanel cron job itself working?". Page-visit and Run-now runs do not count,
+     * because they would hide a missing cron job.
+     * @return array{ok:bool, message:string}
+     */
+    public static function cronCheck(Settings $settings, ?int $now = null): array
+    {
+        $now ??= time();
+        $real = (string) $settings->get('last_real_cron_at', '');
+        if ($real !== '') {
+            $ago = max(0, $now - (int) strtotime($real . ' UTC'));
+            $text = \ResellerBill\Core\Format::duration($ago);
+            if ($ago <= 900) {
+                return ['ok' => true, 'message' => "Cron is working. The cPanel job last ran $text ago."];
+            }
+            return ['ok' => false, 'message' => "The cPanel cron job last ran $text ago, so it has stopped. Check it in cPanel > Cron Jobs (it must run every 5 minutes)."];
+        }
+        $any = (string) $settings->get('last_cron_at', '');
+        if ($any !== '') {
+            return ['ok' => false, 'message' => 'The cPanel cron job has not run yet. Tasks are only running when someone visits the site. Add the cron job below, wait 5 minutes, then test again.'];
+        }
+        return ['ok' => false, 'message' => 'Nothing has run the scheduled tasks yet. Add the cron job below, wait 5 minutes, then test again.'];
     }
 
     /**

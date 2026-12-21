@@ -122,6 +122,15 @@ final class SettingsController extends BaseController
         }
     }
 
+    public function testCron(Request $r): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $res = \ResellerBill\Services\Scheduler::cronCheck($this->app->settings());
+        return $this->testResult($r, $res['ok'], $res['message']);
+    }
+
     public function testPaystack(Request $r): Response
     {
         if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {

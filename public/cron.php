@@ -42,7 +42,7 @@ try {
     if ($migrator->hasPending()) {
         $migrator->run();
     }
-    $res = $app->scheduler()->run();
+    $res = $app->scheduler()->run('cron');
     echo $res['ran'] ? "ok\n" : "skipped: another run is in progress\n";
     foreach ($res['results'] as $job => $out) {
         echo "$job: $out\n";

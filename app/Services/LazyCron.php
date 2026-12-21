@@ -31,7 +31,7 @@ final class LazyCron
             }
             ignore_user_abort(true);
             set_time_limit(120);
-            $app->scheduler()->run(); // the lock inside stops overlapping runs
+            $app->scheduler()->run('visit'); // the lock inside stops overlapping runs
         } catch (\Throwable $e) {
             @file_put_contents($app->root . '/storage/logs/cron.log', gmdate('c') . ' lazy cron: ' . $e->getMessage() . "\n", FILE_APPEND | LOCK_EX);
         }
