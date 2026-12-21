@@ -10,6 +10,7 @@ use ResellerBill\Controllers\Admin\DashboardController;
 use ResellerBill\Controllers\Portal\AccountController as PortalAccount;
 use ResellerBill\Controllers\Portal\PayLinkController;
 use ResellerBill\Controllers\Admin\AddonsController;
+use ResellerBill\Controllers\Admin\UpdatesController;
 use ResellerBill\Controllers\Admin\ImportController;
 use ResellerBill\Controllers\Admin\PackagesController;
 use ResellerBill\Controllers\Admin\InvoicesController;
@@ -35,6 +36,9 @@ return static function (Router $router, App $app): void {
     $router->get('/admin', fn($r) => (new DashboardController($app))->index($r));
     $router->get('/admin/settings', fn($r) => (new SettingsController($app))->show($r));
     $router->post('/admin/settings', fn($r) => (new SettingsController($app))->save($r));
+    $router->get('/admin/updates', fn($r) => (new UpdatesController($app))->show($r));
+    $router->post('/admin/updates/check', fn($r) => (new UpdatesController($app))->check($r));
+    $router->post('/admin/updates/apply', fn($r) => (new UpdatesController($app))->apply($r));
     $router->post('/admin/settings/test-email', fn($r) => (new SettingsController($app))->testEmail($r));
     $router->post('/admin/settings/test-whm', fn($r) => (new SettingsController($app))->testWhm($r));
     $router->get('/admin/packages', fn($r) => (new PackagesController($app))->index($r));

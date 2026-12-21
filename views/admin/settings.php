@@ -16,7 +16,8 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
   </div>
 <?php };
 ?>
-<div class="page-head"><div><h1>Settings</h1><p>Company, WHM, email and billing rules.</p></div></div>
+<div class="page-head"><div><h1>Settings</h1><p>Company, WHM, email and billing rules.</p></div>
+  <div class="row" style="margin:0"><a class="btn2" href="<?= e($base) ?>/admin/updates">Updates</a></div></div>
 <?php if ($errors): ?><p class="alert bad" role="alert">Some settings need attention. Nothing was saved.</p><?php endif; ?>
 
 <form method="post" action="<?= e($base) ?>/admin/settings" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:20px">

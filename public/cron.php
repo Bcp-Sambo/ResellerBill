@@ -8,6 +8,11 @@ use ResellerBill\Core\Config;
 use ResellerBill\Services\Installer;
 
 $root = dirname(__DIR__);
+$pause = $root . '/storage/maintenance.flag';
+if (is_file($pause) && (int) @filemtime($pause) > time() - 300) {
+    echo "updating, try again shortly\n";
+    exit(1);
+}
 require $root . '/app/bootstrap.php';
 ini_set('display_errors', '0');
 ignore_user_abort(true);

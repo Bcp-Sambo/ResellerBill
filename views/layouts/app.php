@@ -48,6 +48,9 @@ $logoutAction = $area === 'admin' ? 'admin/logout' : 'logout';
   </div>
 </header>
 <main class="page" id="main" tabindex="-1">
+  <?php if (!empty($updateBanner)): ?>
+    <p class="alert info" role="status">Version <?= e($updateBanner) ?> is available. <a class="lnk" href="<?= e($base) ?>/admin/updates">Review and update</a></p>
+  <?php endif; ?>
   <?php if (!empty($flash)): ?>
     <p class="alert <?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></p>
   <?php endif; ?>

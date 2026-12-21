@@ -59,3 +59,4 @@ $zip->addEmptyDir('resellerbill/storage/logs');
 $zip->addFromString('resellerbill/storage/logs/.htaccess', "Require all denied\n");
 $zip->close();
 printf("Built %s with %d files (%.1f KB)\n", basename($zipPath), $n, filesize($zipPath) / 1024);
+echo "Next: php tools/sign.php " . basename($zipPath) . "  (then upload the .zip and the .zip.sig to the release)\n";

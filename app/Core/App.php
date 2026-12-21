@@ -72,6 +72,11 @@ final class App
         return $this->view;
     }
 
+    public function updater(): \ResellerBill\Services\Updater
+    {
+        return new \ResellerBill\Services\Updater($this->root, $this->settings(), new \ResellerBill\Services\GithubReleases(\ResellerBill\Services\Updater::REPO));
+    }
+
     public function audit(): Audit
     {
         return new Audit($this->db());
@@ -172,6 +177,7 @@ final class App
             'suspend' => fn() => $this->lifecycle()->suspendOverdue($today(), (int) $this->settings()->get('grace_days', '3')),
             'restore' => fn() => $this->lifecycle()->restorePaid($today()),
             'drift_check' => fn() => $this->drift()->runIfDue(),
+            'update_check' => fn() => $this->updater()->checkIfDue(),
             'provision_retries' => fn() => 'orders retried: ' . $this->provisioner()->runDue(),
         ]);
     }

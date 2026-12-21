@@ -101,11 +101,17 @@ A customer logs in with an emailed link. Following the link proves the email is 
 
 ## Updating
 
-Upload the new zip over the old files (do **not** delete `config.php`). Database changes apply automatically on the next request.
+**From version 1.1.0 on, update from the admin area.** Open **Admin → Settings → Updates** (a banner also appears when a new version is out). ResellerBill checks GitHub twice a day, shows what is new, and installs it when you click **Update** and confirm your password.
+
+What it does, in order: downloads the release, checks its **digital signature** (an update that was altered or not signed by the publisher is refused), keeps a copy of your current files in `storage/backups`, swaps the files with the site paused for a few seconds, and restores the old files by itself if anything fails. Database changes apply on the next request. Your data, settings, uploads and `config.php` are never touched. An `.htaccess` you already have is kept as it is, because cPanel adds its own lines to it.
+
+It needs the PHP `zip`, `sodium` and `curl` extensions (the Updates page tells you if one is missing) and folders the web server may write to. If your host does not allow that, update by hand instead: upload the new zip over the old files (do **not** delete `config.php`). Database changes apply automatically on the next request.
+
+Versions 1.0.0 and 1.0.1 do not have the updater, so move from those to 1.1.0 by uploading the zip once. After that it is one click.
 
 ## Not in 1.0
 
-Flutterwave, support tickets (planned 1.1), domain registration and partial payments.
+Flutterwave, support tickets (planned), domain registration and partial payments.
 
 ## Development
 

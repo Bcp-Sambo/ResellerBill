@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- New: update from the admin area (Settings → Updates). It checks GitHub twice a day, shows the release notes, and installs a new version after you confirm your password. Every update is verified against the publisher's digital signature, backed up first, swapped in with the site paused for a few seconds, and rolled back automatically if anything fails. Data, settings, uploads, `config.php` and any existing `.htaccess` are never touched.
+- New: a banner in the admin area when a newer version is available.
+- Release tooling: `tools/keygen.php` (one time) and `tools/sign.php` sign each release zip. Upload the `.zip` and its `.zip.sig` to the GitHub release.
+- Moving from 1.0.x to 1.1.0 is one manual upload; every update after that is automatic.
+
 ## 1.0.1
 
 - Fix: the home address (for example https://billing.example.com/) showed "page not found" after installing. It now sends visitors to the customer portal, which asks them to log in.

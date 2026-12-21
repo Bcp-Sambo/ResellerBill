@@ -14,6 +14,15 @@ use ResellerBill\Services\Installer;
 use ResellerBill\Services\LazyCron;
 
 $root = dirname(__DIR__);
+// While an update is swapping files the site is paused for a few seconds (the flag expires by itself after 5 minutes).
+$pause = $root . '/storage/maintenance.flag';
+if (is_file($pause) && (int) @filemtime($pause) > time() - 300) {
+    http_response_code(503);
+    header('Retry-After: 30');
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Updating. Please try again in a minute.\n";
+    exit;
+}
 require $root . '/app/bootstrap.php';
 ErrorHandler::register($root . '/storage/logs');
 
@@ -43,6 +52,9 @@ $router = new Router();
 $router->dispatch($request)->send();
 
 // Fallback cron: runs after the page has been sent, so visitors never wait for it.
+if (defined('RB_RESTART_REQUIRED')) {
+    exit; // an update just replaced the files; the next request starts clean
+}
 if (function_exists('fastcgi_finish_request')) {
     fastcgi_finish_request();
 }

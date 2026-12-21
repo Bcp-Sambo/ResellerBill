@@ -55,6 +55,16 @@ abstract class BaseController
         return Response::redirect($r->url('admin'));
     }
 
+    /** The newer version found by the last check, or '' when there is none. Never makes a web request. */
+    private function updateVersion(): string
+    {
+        try {
+            return (string) ($this->app->updater()->available()['version'] ?? '');
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
     protected function page(Request $r, string $template, array $data, string $active, string $title, int $status = 200): Response
     {
         $admin = $this->admin();
@@ -68,6 +78,7 @@ abstract class BaseController
             'userName' => $admin['name'] ?? '',
             'company' => (string) $this->app->settings()->get('company_name', 'ResellerBill'),
             'flash' => Flash::take(),
+            'updateBanner' => $active === 'updates' ? '' : $this->updateVersion(),
         ], 'layouts/app');
         return Response::html($html, $status);
     }
