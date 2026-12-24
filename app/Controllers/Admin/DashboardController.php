@@ -39,6 +39,7 @@ final class DashboardController extends BaseController
             'overdueInvoices' => $stats->overdueInvoices($today, 6),
             'paymentFlags' => $db->all("SELECT reference, created_at FROM webhook_events WHERE result = 'amount_mismatch' AND created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY ORDER BY id DESC LIMIT 10"),
             'drift' => $this->app->drift()->report(),
+            'noDomainPrice' => (new \ResellerBill\Domains\DomainBilling($db))->missingPrice(),
             'setup' => ['whm' => $whmReady, 'paystack' => $paystackReady, 'smtp' => $smtpReady],
             'setupDone' => $whmReady && $paystackReady && $smtpReady,
         ], 'dashboard', 'Dashboard');

@@ -12,12 +12,13 @@ use ResellerBill\Core\Money;
     <p class="muted"><?= $q === '' ? 'No clients yet. Add one, or import your WHM accounts and your clients appear here.' : 'No client matches "' . e($q) . '".' ?></p>
   <?php else: ?>
   <div style="overflow-x:auto"><table>
-    <thead><tr><th>Client</th><th>Services</th><th>Unpaid</th><th>Status</th></tr></thead>
+    <thead><tr><th>Client</th><th>Services</th><th>Domains you manage</th><th>Unpaid</th><th>Status</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $c): ?>
       <tr>
         <td><a class="lnk" href="<?= e($base) ?>/admin/clients/<?= (int) $c['id'] ?>"><?= e($c['name']) ?></a><div class="muted" style="font-size:12px"><?= e($c['email']) ?><?= $c['company'] !== '' ? ' · ' . e($c['company']) : '' ?></div></td>
         <td><?= (int) $c['services'] ?></td>
+        <td><?= (int) $c['my_domains'] ?></td>
         <td><?= (int) $c['unpaid_kobo'] > 0 ? '<span class="chip warn">' . e(Money::format((int) $c['unpaid_kobo'])) . '</span>' : '<span class="muted">None</span>' ?></td>
         <td><span class="chip <?= $c['status'] === 'active' ? 'ok' : 'neutral' ?>"><?= e(ucfirst($c['status'])) ?></span></td>
       </tr>

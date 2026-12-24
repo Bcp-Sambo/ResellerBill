@@ -164,6 +164,26 @@ final class ServicesController extends BaseController
         return Response::redirect($r->url('admin/services/' . $id));
     }
 
+    /** The admin never sets or sees a cPanel password: the customer is asked to set one. */
+    public function passwordReset(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $s = $this->app->db()->one("SELECT s.domain, c.email, c.name FROM services s JOIN clients c ON c.id = s.client_id WHERE s.id = ? AND s.status = 'active'", [$id]);
+        if ($s === null) {
+            Flash::set('warn', 'Only an active service can be asked to set a password.');
+            return Response::redirect($r->url('admin/services/' . $id));
+        }
+        $link = rtrim((string) $this->app->config->get('app_url', ''), '/') . '/portal/services/' . $id;
+        $text = "Hello {$s['name']},\n\nPlease set a new cPanel password for {$s['domain']}. Log in here and use the password form:\n$link";
+        $ok = $this->app->mailer()->send($s['email'], 'Set a new cPanel password for ' . $s['domain'], '<p style="line-height:1.6">' . nl2br(e($text)) . '</p>', $text, 'cpanel_password_request');
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.password_request', (string) $id, $r->ip());
+        Flash::set($ok ? 'ok' : 'warn', $ok ? 'Email sent asking the customer to set a new password.' : 'The email could not be sent. Check your email settings.');
+        return Response::redirect($r->url('admin/services/' . $id));
+    }
+
     public function removeAddon(Request $r, array $params): Response
     {
         if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {

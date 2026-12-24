@@ -18,8 +18,10 @@ final class ClientServices
     public function listFor(int $clientId): array
     {
         return $this->db->all(
-            'SELECT s.*, p.name AS package_name, p.disk_mb FROM services s JOIN packages p ON p.id = s.package_id
-             WHERE s.client_id = ? ORDER BY s.domain',
+            'SELECT s.*, p.name AS package_name, p.disk_mb,
+                (SELECT domain FROM domains d WHERE d.service_id = s.id AND d.client_id = s.client_id ORDER BY d.id LIMIT 1) AS tracked_domain,
+                (SELECT expires_at FROM domains d WHERE d.service_id = s.id AND d.client_id = s.client_id ORDER BY d.id LIMIT 1) AS domain_expires
+             FROM services s JOIN packages p ON p.id = s.package_id WHERE s.client_id = ? ORDER BY s.domain',
             [$clientId]
         );
     }

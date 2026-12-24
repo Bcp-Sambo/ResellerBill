@@ -83,6 +83,18 @@ $secret = function (string $key, string $label, string $hint = '') use ($saved):
     </div>
   </section>
 
+  <section class="card section" aria-labelledby="h_dom">
+    <h2 id="h_dom">Nameservers and domains</h2>
+    <p class="sub">Customers see these on their service page. A package can have its own values if you use more than one server.</p>
+    <?php if ($whoisBlocked ?? false): ?><p class="sub" role="status">WHOIS blocked by your host, RDAP only. Some extensions may show "Could not check".</p><?php endif; ?>
+    <div class="grid2">
+      <?php $input('ns1', 'Nameserver 1', 'text', 'For example ns1.yourhost.com') ?>
+      <?php $input('ns2', 'Nameserver 2') ?>
+      <?php $input('server_ip', 'Server IP address') ?>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin-top:14px"><input type="checkbox" name="domain_client_emails" value="1"<?= ($v['domain_client_emails'] ?? '1') === '1' ? ' checked' : '' ?> style="width:18px;height:18px;accent-color:var(--primary)">Email clients when their domain is about to expire (you are always emailed)</label>
+  </section>
+
   <section class="card section" aria-labelledby="h_billing">
     <h2 id="h_billing">Billing rules</h2>
     <div class="grid2">

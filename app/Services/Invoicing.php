@@ -75,8 +75,13 @@ final class Invoicing
         foreach ($this->db->all('SELECT name, price_kobo FROM service_addons WHERE service_id = ? ORDER BY id', [$service['id']]) as $x) {
             $items[] = ['description' => $x['name'] . ' (' . $service['cycle'] . ' renewal)', 'qty' => 1, 'unit_kobo' => (int) $x['price_kobo']] + $period;
         }
+        $billing = new \ResellerBill\Domains\DomainBilling($this->db);
+        $domainLines = $billing->linesForRenewal((int) $service['id'], $due);
+        foreach ($domainLines as $line) {
+            $items[] = ['description' => $line['description'], 'qty' => 1, 'unit_kobo' => $line['unit_kobo']];
+        }
         try {
-            return $this->create([
+            $id = $this->create([
                 'client_id' => (int) $service['client_id'],
                 'service_id' => (int) $service['id'],
                 'kind' => 'renewal',
@@ -85,6 +90,10 @@ final class Invoicing
                 'renewal_for' => $due,
                 'items' => $items,
             ]);
+            foreach ($domainLines as $line) {
+                $billing->markBilled($line['domain_id'], $id);
+            }
+            return $id;
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {
                 return null; // already invoiced for this due date

@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace ResellerBill\Whm;
 
-final class CurlHttp implements Http
+final class CurlHttp implements PostingHttp
 {
     public function __construct(private int $timeout = 20, private bool $verifyTls = true) {}
 
     public function get(string $url, array $headers): array
     {
+        return $this->send($url, $headers, null);
+    }
+
+    public function post(string $url, array $headers, #[\SensitiveParameter] string $body): array
+    {
+        return $this->send($url, $headers, $body);
+    }
+
+    private function send(string $url, array $headers, #[\SensitiveParameter] ?string $post): array
+    {
         $ch = curl_init($url);
+        if ($post !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+        }
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,

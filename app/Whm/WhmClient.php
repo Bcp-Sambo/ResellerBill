@@ -91,6 +91,20 @@ final class WhmClient
         ]);
     }
 
+    /** Sets a cPanel password. MySQL user passwords are left alone. The password travels in the body only. */
+    public function changePassword(string $cpUser, #[\SensitiveParameter] string $password): void
+    {
+        if (!$this->http instanceof PostingHttp) {
+            throw new WhmException('This connection cannot send a password safely.');
+        }
+        $body = http_build_query(['api.version' => 1, 'user' => $cpUser, 'password' => $password, 'db_pass_update' => 0], '', '&', PHP_QUERY_RFC3986);
+        $res = $this->http->post("https://{$this->host}:2087/json-api/passwd", ["Authorization: whm {$this->user}:{$this->token}"], $body);
+        $json = $res['status'] === 200 ? json_decode($res['body'], true) : null;
+        if (!is_array($json) || ($json['metadata']['result'] ?? 0) !== 1) {
+            throw new WhmException('WHM did not change the password.');
+        }
+    }
+
     private static function limit(mixed $v): ?int
     {
         if ($v === null || !is_numeric($v)) {

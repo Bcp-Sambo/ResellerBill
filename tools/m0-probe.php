@@ -9,6 +9,7 @@ declare(strict_types=1);
  *
  * Options:
  *   --allow-suspend        suspend then immediately unsuspend the named TEST account
+ *   --set-password=USER    set a random password on a THROWAWAY account (checks the passwd permission)
  *   --create-user=NAME     create a throwaway account (needs --create-domain and --plan)
  *   --create-domain=DOMAIN throwaway domain for the account above
  *   --plan=PLAN            WHM package name to create the throwaway account on
@@ -88,6 +89,17 @@ if ($testUser) {
     }
 } else {
     echo "SKIP  3-6. Pass a test cPanel username as the third argument to test summary, login and suspend\n";
+}
+
+if (isset($opts['set-password'])) {
+    // Changes the password of a THROWAWAY account, to check the reseller login is allowed to call "passwd".
+    $pu = (string) $opts['set-password'];
+    $step("8. Set a random password on {$pu} (passwd)", function () use ($whm, $pu) {
+        $whm->changePassword($pu, 'Rb9!' . bin2hex(random_bytes(12)));
+        return 'ok';
+    });
+} else {
+    echo "SKIP  8. passwd (pass --set-password=USER naming a THROWAWAY account; its password is changed)\n";
 }
 
 if (isset($opts['create-user'], $opts['create-domain'], $opts['plan'])) {

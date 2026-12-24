@@ -88,9 +88,17 @@ final class PackagesController extends BaseController
             'INSERT INTO packages (whm_plan, name, disk_mb, bandwidth_mb, email_accounts, domains, features, price_monthly_kobo, price_yearly_kobo, orderable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$plan, $res['values']['name'], $limits['disk_mb'], $limits['bandwidth_mb'], $limits['email_accounts'], $limits['domains'], $res['values']['features'] === '' ? null : $res['values']['features'], $prices['monthly'], $prices['yearly'], $priced && !empty($r->post['orderable']) ? 1 : 0]
         );
+        $this->saveServers($db, $id, $r);
         $this->app->audit()->log('admin', (int) $this->admin()['id'], 'package.create', (string) $id, $r->ip());
         Flash::set($note === '' ? 'ok' : 'warn', 'Package added.' . ($note === '' ? '' : ' ' . $note));
         return Response::redirect($r->url('admin/packages'));
+    }
+
+    /** Optional per-package nameservers and IP; empty means the values in Settings. */
+    private function saveServers(\ResellerBill\Core\Db $db, int $id, Request $r): void
+    {
+        $ip = mb_substr($r->input('server_ip'), 0, 45);
+        $db->run('UPDATE packages SET ns1 = ?, ns2 = ?, server_ip = ? WHERE id = ?', [mb_substr($r->input('ns1'), 0, 190), mb_substr($r->input('ns2'), 0, 190), filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '', $id]);
     }
 
     public function edit(Request $r, array $params, array $old = [], array $errors = [], int $status = 200): Response
@@ -143,6 +151,7 @@ final class PackagesController extends BaseController
                 'UPDATE packages SET name = ?, features = ?, price_monthly_kobo = ?, price_yearly_kobo = ?, orderable = ? WHERE id = ?',
                 [$v['name'], $v['features'] === '' ? null : $v['features'], $prices['monthly'], $prices['yearly'], $orderable, $id]
             );
+            $this->saveServers($db, $id, $r);
             if (($r->post['apply'] ?? '') === 'standard') {
                 // Only services that pay the old standard price move. A customer on a special price keeps it.
                 foreach (['monthly' => $prices['monthly'], 'yearly' => $prices['yearly']] as $cycle => $new) {

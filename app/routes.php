@@ -11,6 +11,8 @@ use ResellerBill\Controllers\Portal\AccountController as PortalAccount;
 use ResellerBill\Controllers\Portal\PayLinkController;
 use ResellerBill\Controllers\Admin\AddonsController;
 use ResellerBill\Controllers\Admin\UpdatesController;
+use ResellerBill\Controllers\Admin\DomainsController;
+use ResellerBill\Controllers\Portal\ServiceController as PortalService;
 use ResellerBill\Controllers\Admin\ImportController;
 use ResellerBill\Controllers\Admin\PackagesController;
 use ResellerBill\Controllers\Admin\InvoicesController;
@@ -85,7 +87,24 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/services/{id}/unsuspend', fn($r, $p) => (new ServicesController($app))->unsuspend($r, $p));
     $router->post('/admin/drift/run', fn($r) => (new ServicesController($app))->driftNow($r));
     $router->post('/admin/scheduler/run', fn($r) => (new SchedulerController($app))->runNow($r));
+    $router->get('/admin/domains', fn($r) => (new DomainsController($app))->index($r));
+    // Linked without the extension too: PHP's built-in server treats "*.csv" addresses as folders.
+    $router->get('/admin/domains/export', fn($r) => (new DomainsController($app))->export($r));
+    $router->get('/admin/domains/export.csv', fn($r) => (new DomainsController($app))->export($r));
+    $router->post('/admin/domains/lookup', fn($r) => (new DomainsController($app))->lookup($r));
+    $router->post('/admin/domains/track', fn($r) => (new DomainsController($app))->track($r));
+    $router->post('/admin/domains/prices', fn($r) => (new DomainsController($app))->savePrices($r));
+    $router->post('/admin/domains/refresh-all', fn($r) => (new DomainsController($app))->refreshAll($r));
+    $router->post('/admin/domains/{id}/refresh', fn($r, $p) => (new DomainsController($app))->refresh($r, $p));
+    $router->post('/admin/domains/{id}/renewed', fn($r, $p) => (new DomainsController($app))->renewed($r, $p));
+    $router->post('/admin/domains/{id}/update', fn($r, $p) => (new DomainsController($app))->update($r, $p));
+    $router->post('/admin/domains/{id}/invoice', fn($r, $p) => (new DomainsController($app))->invoice($r, $p));
+    $router->post('/admin/services/{id}/password-reset', fn($r, $p) => (new ServicesController($app))->passwordReset($r, $p));
     // Customer portal
+    $router->get('/portal/services/{id}', fn($r, $p) => (new PortalService($app))->show($r, $p));
+    $router->post('/portal/services/{id}/cpanel-password', fn($r, $p) => (new PortalService($app))->password($r, $p));
+    $router->post('/portal/services/{id}/code', fn($r, $p) => (new PortalService($app))->sendCode($r, $p));
+    $router->post('/portal/services/{id}/verify', fn($r, $p) => (new PortalService($app))->verifyCode($r, $p));
     // The home address: send visitors to their portal, which asks them to log in first.
     $router->get('/', fn($r) => \ResellerBill\Core\Response::redirect($r->url('portal')));
     $router->get('/login', fn($r) => (new PortalAuth($app))->showLogin($r));

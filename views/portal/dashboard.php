@@ -58,7 +58,9 @@ $icon = fn(string $path) => '<svg aria-hidden="true" width="22" height="22" view
         <span>Renews <b style="color:var(--text);font-weight:500"><?= $s['next_due_date'] ? e(Format::date($s['next_due_date'])) : 'n/a' ?></b></span>
         <span>Disk <b style="color:var(--text);font-weight:500"><?= e($disk($s['disk_mb'])) ?></b></span>
       </div>
+      <?php if (!empty($s['domain_expires'])): ?><p class="muted" style="margin:0">Domain <?= e($s['tracked_domain']) ?> expires <b style="color:var(--text);font-weight:500"><?= e(Format::date($s['domain_expires'])) ?></b></p><?php endif; ?>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <?php if (in_array($s['status'], ['active', 'suspended'], true)): ?><a class="btn2" href="<?= e($base) ?>/portal/services/<?= (int) $s['id'] ?>">Manage</a><?php endif; ?>
         <?php if ($s['status'] === 'active'): ?>
           <form method="post" action="<?= e($base) ?>/portal/services/<?= (int) $s['id'] ?>/cpanel"><?= $csrf->field() ?>
             <button class="btn" style="height:40px;font-size:14px;padding:0 16px"><?= $icon('<path d="M15 7a4 4 0 1 1-3 6.7L4 21v-3l2-2 2 1 1-2"/>') ?> Open cPanel</button></form>

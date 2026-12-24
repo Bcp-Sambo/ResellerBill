@@ -10,3 +10,4 @@
 /storage/backups/
 /storage/update-work-*/
 *.sig
+/storage/rdap-bootstrap.json

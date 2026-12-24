@@ -20,6 +20,7 @@ $active = $s['status'] === 'active';
   </div>
   <div class="row">
     <?php if ($active): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/suspend" onsubmit="return confirm('Suspend <?= e($s['domain']) ?> now? Its website and email go offline.')"><?= $csrf->field() ?><button class="btn2">Suspend now</button></form><?php endif; ?>
+    <?php if ($active): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/password-reset"><?= $csrf->field() ?><button class="btn2">Ask customer to set a cPanel password</button></form><?php endif; ?>
     <?php if ($suspended): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/unsuspend"><?= $csrf->field() ?><button class="btn">Unsuspend</button></form><?php endif; ?>
   </div>
 </section>

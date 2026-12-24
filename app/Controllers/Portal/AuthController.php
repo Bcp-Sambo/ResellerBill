@@ -49,6 +49,7 @@ final class AuthController extends BaseController
         }
         Session::regenerate();
         $_SESSION['client_id'] = $clientId;
+        $_SESSION['auth_at'] = time();
         $_SESSION['link_login_at'] = time(); // lets them set a new password without the old one for a while
         $this->customerAuth()->markVerified($clientId); // opening the link proves they own this email address
         $this->app->audit()->log('client', $clientId, 'client.login', 'link', $r->ip());
@@ -72,6 +73,7 @@ final class AuthController extends BaseController
         }
         Session::regenerate();
         $_SESSION['client_id'] = $res['client_id'];
+        $_SESSION['auth_at'] = time();
         unset($_SESSION['link_login_at']);
         return $this->afterLogin($r);
     }

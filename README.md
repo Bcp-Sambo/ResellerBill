@@ -92,6 +92,12 @@ Why: invoices, reminders, suspensions and retries all run from this job. If you 
 
 A customer logs in with an emailed link. Following the link proves the email is theirs; after that they can set a password in *Account* and log in with email and password. A password only works once the email is verified. Customers can also register at `/register`, and an emailed invoice has a pay link that needs no login (it works for that one invoice only).
 
+## Domains
+
+Admin, Domains shows when each client domain expires, using the public registry (RDAP, or WHOIS on port 43). Some registries are slow or unreachable at times; a failed check keeps the last known date and is tried again. Set renewal prices per extension, mark who manages each domain, and use Mark renewed after you renew at your registrar.
+
+Customers can set their cPanel password from their service page. This needs your reseller login to be allowed to change passwords (WHM `passwd`): check it on a throwaway account first.
+
 ## Security notes
 
 - `config.php` holds the database login and the key that encrypts your WHM token and gateway secrets. It is never in the zip and is blocked from the web. Back it up privately.
@@ -111,7 +117,7 @@ Versions 1.0.0 and 1.0.1 do not have the updater, so move from those to 1.1.0 by
 
 ## Not in 1.0
 
-Flutterwave, support tickets (planned), domain registration and partial payments.
+Flutterwave, support tickets (planned), domain registration or renewal at a registrar (ResellerBill tracks and bills domains; you renew them at your registrar) and partial payments.
 
 ## Development
 

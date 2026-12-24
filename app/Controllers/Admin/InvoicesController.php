@@ -46,7 +46,22 @@ final class InvoicesController extends BaseController
             $row['d'] = Invoicing::describe($row, $today);
         }
         unset($row);
+        // "Create renewal invoice" on the Domains page opens the form filled in.
+        if (!$old && ctype_digit($r->input('domain'))) {
+            $d = $db->one("SELECT id, client_id, service_id FROM domains WHERE id = ? AND managed_by = 'reseller' AND client_id IS NOT NULL", [(int) $r->input('domain')]);
+            if ($d !== null) {
+                $old = ['client_id' => (string) $d['client_id'], 'hosting' => (string) $d['service_id'], 'domain_mode' => 'attached', 'domain_id' => (string) $d['id']];
+            }
+        }
+        $prices = \ResellerBill\Domains\Domains::priceList($db);
+        $domainRows = $db->all("SELECT id, domain, client_id, service_id, managed_by, renewal_price_kobo, expires_at FROM domains WHERE client_id IS NOT NULL ORDER BY domain LIMIT 2000");
+        foreach ($domainRows as &$dr) {
+            $dr['price'] = \ResellerBill\Domains\Domains::priceFor($dr, $prices);
+        }
+        unset($dr);
         return $this->page($r, 'admin/invoices', [
+            'domains' => $domainRows,
+            'services' => $db->all("SELECT s.id, s.client_id, s.domain, s.cycle, s.price_kobo, p.name AS package_name FROM services s JOIN packages p ON p.id = s.package_id WHERE s.status IN ('active', 'suspended') ORDER BY s.domain LIMIT 2000"),
             'rows' => $rows,
             'filter' => $filter,
             'counts' => $counts,
@@ -55,7 +70,7 @@ final class InvoicesController extends BaseController
             'formError' => $formError,
             'packages' => $db->all('SELECT id, name, price_monthly_kobo, price_yearly_kobo FROM packages WHERE price_monthly_kobo > 0 OR price_yearly_kobo > 0 ORDER BY sort, id'),
             'addons' => $db->all('SELECT * FROM addons ORDER BY active DESC, sort, id'),
-            'openForm' => $formError !== '' || $r->input('new') === '1',
+            'openForm' => $formError !== '' || $r->input('new') === '1' || $r->input('domain') !== '',
             'scripts' => ['combo.js', 'invoice-lines.js'],
         ], 'invoices', 'Invoices', $status);
     }
@@ -67,6 +82,9 @@ final class InvoicesController extends BaseController
         }
         $db = $this->app->db();
         $old = ['client_id' => $r->input('client_id'), 'due' => $r->input('due'), 'send_now' => $r->input('send_now'), 'lines' => []];
+        foreach (['hosting', 'domain_mode', 'domain_id', 'domain_price', 'other_domain', 'other_price'] as $k) {
+            $old[$k] = $r->input($k);
+        }
         $due = \DateTime::createFromFormat('!Y-m-d', $old['due']);
         $client = ctype_digit($old['client_id']) ? $db->one("SELECT id FROM clients WHERE id = ? AND status = 'active'", [(int) $old['client_id']]) : null;
         // Up to 30 lines. A line may start from a package ("12:yearly"), which records the package and the period it pays for.
@@ -109,6 +127,15 @@ final class InvoicesController extends BaseController
             }
             $items[] = $line;
         }
+        $domainBill = null;
+        if ($error === '' && $client !== null && in_array($old['domain_mode'], ['attached', 'other'], true)) {
+            $domainBill = $this->domainLine($old, (int) $client['id']);
+            if (is_string($domainBill)) {
+                $error = $domainBill;
+            } else {
+                $items[] = $domainBill['line'];
+            }
+        }
         if ($error === '') {
             $error = match (true) {
                 $client === null => 'Choose a client.',
@@ -129,6 +156,9 @@ final class InvoicesController extends BaseController
             'due_date' => $old['due'],
             'items' => $items,
         ]);
+        if (is_array($domainBill)) {
+            $this->saveDomainBill($domainBill, (int) $client['id'], $id, $r);
+        }
         $number = (string) $db->value('SELECT number FROM invoices WHERE id = ?', [$id]);
         $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.create', $number, $r->ip());
         if ($draft) {
@@ -140,6 +170,62 @@ final class InvoicesController extends BaseController
             Flash::set('ok', "Invoice $number created. It was not emailed.");
         }
         return Response::redirect($r->url('admin/invoices'));
+    }
+
+    /** The "Domain on this invoice" choice as a line, or a message saying what is wrong. */
+    private function domainLine(array $old, int $clientId): array|string
+    {
+        $db = $this->app->db();
+        $attached = $old['domain_mode'] === 'attached';
+        if ($attached) {
+            $row = $db->one('SELECT * FROM domains WHERE id = ? AND client_id = ?', [(int) $old['domain_id'], $clientId]);
+            if ($row === null) {
+                return 'Choose one of this client\'s domains.';
+            }
+            $name = (string) $row['domain'];
+        } else {
+            $name = \ResellerBill\Domains\DomainName::normalise($old['other_domain']);
+            if ($name === null) {
+                return 'Enter the domain as a name like example.com.';
+            }
+            $row = $db->one('SELECT * FROM domains WHERE domain = ?', [$name]);
+            if ($row !== null && $row['client_id'] !== null && (int) $row['client_id'] !== $clientId) {
+                return "$name belongs to another client.";
+            }
+        }
+        if ($row !== null && $row['managed_by'] === 'client') {
+            return "Client manages this domain, so it is not billed. Choose \"No domain charge\".";
+        }
+        if ($row !== null && $row['billed_for_expiry'] !== null && $row['billed_for_expiry'] === $row['expires_at']) {
+            $prev = $db->one('SELECT number, status FROM invoices WHERE id = ?', [$row['renewal_invoice_id']]);
+            if ($prev !== null && $prev['status'] !== 'void') {
+                return "This renewal of $name is already on {$prev['number']}. Choose \"No domain charge\".";
+            }
+        }
+        $kobo = Money::parseNaira($attached ? $old['domain_price'] : $old['other_price']);
+        if ($kobo === null || $kobo < 100 || $kobo % 100 !== 0) {
+            return 'Enter the domain price as a whole number of naira.';
+        }
+        return ['name' => $name, 'id' => $row === null ? null : (int) $row['id'], 'kobo' => $kobo,
+            'line' => ['description' => \ResellerBill\Domains\DomainBilling::description($name), 'qty' => 1, 'unit_kobo' => $kobo]];
+    }
+
+    private function saveDomainBill(array $bill, int $clientId, int $invoiceId, Request $r): void
+    {
+        $domains = $this->app->domains();
+        $id = $bill['id'];
+        if ($id === null && $r->input('track') === '1') {
+            $domains->track($bill['name'], null, $clientId);
+            $id = (int) $this->app->db()->value('SELECT id FROM domains WHERE domain = ?', [$bill['name']]) ?: null;
+        }
+        if ($id === null) {
+            return;
+        }
+        $this->app->db()->run('UPDATE domains SET client_id = COALESCE(client_id, ?) WHERE id = ?', [$clientId, $id]);
+        (new \ResellerBill\Domains\DomainBilling($this->app->db()))->markBilled($id, $invoiceId);
+        if ($r->input('remember') === '1') {
+            $domains->setDomainPrice($id, $bill['kobo'], (int) $this->admin()['id']);
+        }
     }
 
     public function show(Request $r, array $params): Response

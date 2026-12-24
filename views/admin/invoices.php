@@ -3,6 +3,7 @@
 use ResellerBill\Core\Format;
 use ResellerBill\Core\Money;
 
+/** @var array $domains  @var array $services */
 /** @var array $rows  @var string $filter  @var array $counts  @var array $clients  @var array $old  @var string $formError */
 $pill = fn(string $key, string $label, ?int $n = null) => '<a class="btn2" href="' . e($base) . '/admin/invoices' . ($key === 'all' ? '' : '?filter=' . $key) . '"'
   . ($filter === $key ? ' aria-current="true" style="background:var(--soft);border-color:var(--soft-line);color:var(--accent-text)"' : '') . '>' . e($label) . ($n !== null ? ' ' . $n : '') . '</a>';
@@ -85,6 +86,32 @@ $lineRow = function (int $n, array $ln) use ($packages, $addons): void { ?>
     </div>
     <template id="line-tpl"><?php $lineRow(0, ['desc' => '', 'qty' => '1', 'amount' => '', 'pkg' => '']); ?></template>
     <div><button type="button" class="btn2" id="add-line" hidden>+ Add line item</button><noscript><span class="muted">Turn on JavaScript to add more lines.</span></noscript></div>
+    <?php $mode = $old['domain_mode'] ?? 'none'; ?>
+    <fieldset class="line" id="domain-block">
+      <legend>Domain on this invoice</legend>
+      <select name="hosting" class="field" aria-label="Hosting account" data-hosting style="height:42px;font-size:14px">
+        <option value="">Hosting account (optional)</option>
+        <?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>" data-client="<?= (int) $s['client_id'] ?>" data-desc="<?= e($s['package_name'] . ' hosting, ' . $s['domain'] . ' (' . $s['cycle'] . ')') ?>" data-amount="<?= e(Money::plain((int) $s['price_kobo'])) ?>"<?= ($old['hosting'] ?? '') === (string) $s['id'] ? ' selected' : '' ?>><?= e($s['domain'] . ' · ' . $s['package_name'] . ' ' . $s['cycle'] . ' · ' . Money::format((int) $s['price_kobo'])) ?></option><?php endforeach; ?>
+      </select>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="domain_mode" value="attached"<?= $mode === 'attached' ? ' checked' : '' ?>>A domain you manage for this client</label>
+      <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px">
+        <select name="domain_id" class="field" aria-label="Domain" data-domain-pick style="height:42px;font-size:14px">
+          <option value="">Choose a domain</option>
+          <?php foreach ($domains as $d): $mine = $d['managed_by'] === 'reseller'; ?><option value="<?= (int) $d['id'] ?>" data-client="<?= (int) $d['client_id'] ?>" data-service="<?= (int) $d['service_id'] ?>" data-mine="<?= $mine ? 1 : 0 ?>" data-price="<?= e(Money::plain($d['price'])) ?>"<?= ($old['domain_id'] ?? '') === (string) $d['id'] ? ' selected' : '' ?><?= $mine ? '' : ' disabled' ?>><?= e($d['domain'] . ($mine ? '' : ' (client manages)')) ?></option><?php endforeach; ?>
+        </select>
+        <input name="domain_price" class="field" inputmode="numeric" aria-label="Domain price in naira" placeholder="Price ₦" value="<?= e($old['domain_price'] ?? '') ?>" style="height:42px">
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="domain_mode" value="other"<?= $mode === 'other' ? ' checked' : '' ?>>A different domain</label>
+      <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px">
+        <input name="other_domain" class="field" aria-label="Other domain" placeholder="example.com" value="<?= e($old['other_domain'] ?? '') ?>" style="height:42px">
+        <input name="other_price" class="field" inputmode="numeric" aria-label="Other domain price in naira" placeholder="Price ₦" value="<?= e($old['other_price'] ?? '') ?>" style="height:42px">
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="domain_mode" value="none"<?= in_array($mode, ['attached', 'other'], true) ? '' : ' checked' ?>>No domain charge</label>
+      <p class="muted" data-client-manages hidden style="margin:0">Client manages this domain.</p>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="remember" value="1" checked>Use this price for future renewals of this domain</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="track" value="1" checked>Track a different domain if it is new</label>
+    </fieldset>
+    <p style="margin:0;text-align:right;font-size:17px">Total <b data-total>₦0</b> <span class="muted">before any added VAT</span></p>
     <div class="row" style="margin:0;justify-content:flex-end">
       <button class="btn2" name="action" value="draft" formnovalidate>Save as draft</button>
       <button class="btn" name="action" value="send">Create and send invoice</button>

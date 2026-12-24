@@ -27,6 +27,11 @@ $std = $isNew ? 0 : $affected['monthly']['standard'] + $affected['yearly']['stan
   <div class="fld"><label for="f_features">What it includes</label>
     <textarea class="field" id="f_features" name="features" rows="6" style="height:auto;padding:12px 16px" placeholder="10 GB SSD storage&#10;5 email accounts&#10;Free SSL certificate"<?= $bad('features') ?>><?= e($v['features'] ?? '') ?></textarea>
     <span class="hint">One feature per line, up to 10 lines of 80 characters. Empty shows the disk, email and domain numbers from WHM instead.</span><?= $err('features') ?></div>
+  <div class="grid2">
+    <?php foreach (['ns1' => 'Nameserver 1', 'ns2' => 'Nameserver 2', 'server_ip' => 'Server IP'] as $k => $label): ?>
+    <div class="fld"><label for="f_<?= e($k) ?>"><?= e($label) ?> (optional)</label><input class="field" id="f_<?= e($k) ?>" name="<?= e($k) ?>" value="<?= e($v[$k] ?? '') ?>" maxlength="<?= $k === 'server_ip' ? 45 : 190 ?>" placeholder="Same as Settings"></div>
+    <?php endforeach; ?>
+  </div>
   <label style="display:flex;align-items:center;gap:8px;font-size:15px"><input type="checkbox" name="orderable" value="1"<?= ($v['orderable'] ?? '0') === '1' || ($v['orderable'] ?? 0) === 1 ? ' checked' : '' ?> style="accent-color:var(--primary);width:18px;height:18px">Customers can order this package (needs a price)</label>
   <?php if (!$isNew && $count > 0): ?>
   <fieldset style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0">

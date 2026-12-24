@@ -72,14 +72,15 @@ $tab = fn(string $key, string $label): string =>
       <button type="button" class="btn2" id="bulk-apply" style="height:40px">Apply to ticked accounts</button>
     </div>
   </details>
-  <div style="overflow-x:auto"><table>
-    <thead><tr><th style="width:36px"><input type="checkbox" id="select-all" aria-label="Select all" style="width:18px;height:18px;accent-color:var(--primary)"></th><th>cPanel user</th><th>Domain</th><th>Contact email</th><th>Package</th><th>Billing cycle</th><th>Next due date</th><th>Price</th><th>Match</th></tr></thead>
+  <div style="overflow-x:auto" data-expiry-url="<?= e($base) ?>/admin/domains/lookup"><table>
+    <thead><tr><th style="width:36px"><input type="checkbox" id="select-all" aria-label="Select all" style="width:18px;height:18px;accent-color:var(--primary)"></th><th>cPanel user</th><th>Domain</th><th>Domain expires</th><th>Contact email</th><th>Package</th><th>Billing cycle</th><th>Next due date</th><th>Price</th><th>Match</th></tr></thead>
     <tbody>
     <?php foreach ($ac as $i => $a): $u = e($a['user']); $m = $a['monthly_kobo']; $y = $a['yearly_kobo']; ?>
       <tr>
         <td><input type="checkbox" id="box_<?= $i ?>" name="selected[]" value="<?= $u ?>" aria-label="Select <?= $u ?>" style="width:18px;height:18px;accent-color:var(--primary)"<?= $a['needs_email'] ? '' : ' checked' ?>></td>
         <td><?= $u ?></td>
         <td><?= e($a['domain']) ?></td>
+        <td data-domain="<?= e($a['domain']) ?>" style="white-space:nowrap">Checking...</td>
         <td><?php if ($a['needs_email']): ?>
           <input class="field" type="email" name="email[<?= $u ?>]" data-needs-email data-box="box_<?= $i ?>" aria-label="Email for <?= $u ?>" placeholder="No email on WHM, type one" style="height:40px;font-size:14px;min-width:200px">
         <?php else: ?><?= e($a['email']) ?><?php endif; ?></td>

@@ -24,7 +24,7 @@ final class SettingsController extends BaseController
         foreach (array_keys(SettingsValidator::TEXT) as $k) {
             $values[$k] = $s->get($k, '') ?? '';
         }
-        foreach (['grace_days' => '3', 'reminder_days' => '7,3,1', 'smtp_port' => '465', 'smtp_secure' => 'ssl'] as $k => $default) {
+        foreach (['grace_days' => '3', 'reminder_days' => '7,3,1', 'smtp_port' => '465', 'smtp_secure' => 'ssl', 'domain_client_emails' => '1'] as $k => $default) {
             $values[$k] = $s->get($k, $default) ?? $default;
         }
         $values = $old + $values; // what the admin just typed wins over what is saved
@@ -33,6 +33,7 @@ final class SettingsController extends BaseController
         $appUrl = rtrim((string) $this->app->config->get('app_url', ''), '/');
         return $this->page($r, 'admin/settings', [
             'v' => $values,
+            'whoisBlocked' => $this->app->settings()->get('whois_blocked') === '1',
             'errors' => $errors,
             'saved' => ['whm_token' => $s->isSet('whm_token'), 'smtp_password' => $s->isSet('smtp_password'), 'paystack_secret_key' => $s->isSet('paystack_secret_key')],
             'paystackMode' => str_starts_with((string) $s->get('paystack_secret_key', ''), 'sk_live_') ? 'live' : ($s->isSet('paystack_secret_key') ? 'test' : ''),

@@ -38,6 +38,10 @@ $needsYou = $failures + count($paymentFlags);
 </section>
 <?php endif; ?>
 
+<?php if (!empty($noDomainPrice)): ?>
+<p class="alert warn" role="status"><b>Domain price missing</b> for <?= e(implode(', ', array_slice($noDomainPrice, 0, 5))) ?><?= count($noDomainPrice) > 5 ? ' and ' . (count($noDomainPrice) - 5) . ' more' : '' ?>. These renewals will not be billed until you <a class="lnk" href="<?= e($base) ?>/admin/domains#prices">set a price</a>.</p>
+<?php endif; ?>
+
 <section aria-label="Key numbers" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px">
   <?php $stat('soft', '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', 'Monthly recurring', Money::format($mrr), 'Yearly plans counted as 1/12'); ?>
   <?php $stat('ok', '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/>', 'Active services', (string) $activeCount, $newThisMonth . ' new this month'); ?>

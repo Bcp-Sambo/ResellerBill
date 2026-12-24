@@ -14,6 +14,7 @@ final class SettingsValidator
         'company_name' => 120, 'company_address' => 300, 'company_phone' => 40, 'company_website' => 190, 'company_tax_id' => 60, 'vat_rate' => 6, 'vat_mode' => 10, 'late_fee_percent' => 6, 'invoice_terms' => 4000, 'invoice_footer' => 300, 'support_email' => 190, 'timezone' => 60, 'bank_details' => 1000,
         'whm_host' => 190, 'whm_user' => 100,
         'smtp_host' => 190, 'smtp_user' => 190, 'mail_from_email' => 190, 'mail_from_name' => 120,
+        'ns1' => 190, 'ns2' => 190, 'server_ip' => 45, 'domain_client_emails' => 1,
     ];
     public const SECRET = ['whm_token', 'smtp_password', 'paystack_secret_key'];
 
@@ -94,6 +95,10 @@ final class SettingsValidator
         }
 
         $v['whm_host'] = Installer::cleanHost($v['whm_host']);
+        $v['domain_client_emails'] = $v['domain_client_emails'] === '1' ? '1' : '0';
+        if ($v['server_ip'] !== '' && !filter_var($v['server_ip'], FILTER_VALIDATE_IP)) {
+            $err['server_ip'] = 'Enter an IP address such as 102.89.14.27, or leave it empty.';
+        }
         return ['values' => $v, 'errors' => $err];
     }
 }

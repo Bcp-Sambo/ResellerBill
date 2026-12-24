@@ -29,7 +29,7 @@ final class ImportController extends BaseController
                 $data['problem'] = \ResellerBill\Services\Installer::explainWhmError($e->getMessage());
             }
         }
-        $data['scripts'] = ['import.js'];
+        $data['scripts'] = ['import.js', 'domains.js'];
         return $this->page($r, 'admin/import', $data, 'import', 'Import from WHM');
     }
 
@@ -79,6 +79,11 @@ final class ImportController extends BaseController
         } catch (\Throwable $e) {
             Flash::set('bad', \ResellerBill\Services\Installer::explainWhmError($e->getMessage()));
             return Response::redirect($r->url('admin/import?step=accounts'));
+        }
+        try {
+            $this->app->domains()->syncServices();
+        } catch (\Throwable) {
+            // the scheduled task adds them later
         }
         $this->app->audit()->log('admin', (int) $this->admin()['id'], 'import.accounts', null, $r->ip(), $res);
         $msg = $res['imported'] . ' account' . ($res['imported'] === 1 ? '' : 's') . ' imported.';

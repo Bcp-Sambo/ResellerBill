@@ -23,7 +23,8 @@ final class ClientsController extends BaseController
         $rows = $this->app->db()->all(
             "SELECT c.*,
                 (SELECT COUNT(*) FROM services s WHERE s.client_id = c.id AND s.status IN ('active', 'suspended')) AS services,
-                (SELECT COALESCE(SUM(i.total_kobo), 0) FROM invoices i WHERE i.client_id = c.id AND i.status IN ('sent', 'overdue')) AS unpaid_kobo
+                (SELECT COALESCE(SUM(i.total_kobo), 0) FROM invoices i WHERE i.client_id = c.id AND i.status IN ('sent', 'overdue')) AS unpaid_kobo,
+                (SELECT COUNT(*) FROM domains d WHERE d.client_id = c.id AND d.managed_by = 'reseller') AS my_domains
              FROM clients c" . ($q === '' ? '' : ' WHERE c.name LIKE ? OR c.email LIKE ? OR c.company LIKE ?') . ' ORDER BY c.name LIMIT 300',
             $q === '' ? [] : [$like, $like, $like]
         );

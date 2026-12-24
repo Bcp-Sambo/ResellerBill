@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- New: Domains. Every hosting account's domain is tracked, with its expiry date from the public registry. Check up to 100 domains at once, export to CSV.
+- New: expiry reminders at 60, 30, 14 and 7 days and on the day, to you and the client (the client emails can be switched off in Settings).
+- New: renewal prices per extension or per domain. Domains you manage are added to the hosting renewal invoice, or invoiced on their own 60 days before expiry.
+- New: a service page for customers with nameservers, domain details and a way to set their cPanel password.
+- New settings: nameservers and server IP (a package can have its own).
+
 ## 1.1.1
 
 - New: "Test cron job" button in Settings. It tells you whether the cPanel cron job is really running (visits to the site and the Run now button do not count, so a missing cron job cannot hide).

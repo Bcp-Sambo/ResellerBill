@@ -162,6 +162,16 @@ final class App
         return new PaymentProcessor($this->db(), $this->invoicing(), $this->provisioner(), fn(string $n) => $this->gateway($n), $this->audit(), fn(int $id) => $mailer->sendReceipt($id), fn(int $serviceId) => $this->lifecycle()->restorePaid(Format::today($this->timezone()), $serviceId));
     }
 
+    public function domains(): \ResellerBill\Domains\Domains
+    {
+        $lookup = new \ResellerBill\Domains\ExpiryLookup(
+            new \ResellerBill\Domains\NetTransport(),
+            $this->root . '/storage/rdap-bootstrap.json',
+            require $this->root . '/app/Domains/whois-servers.php'
+        );
+        return new \ResellerBill\Domains\Domains($this->db(), $this->settings(), $lookup);
+    }
+
     /** The scheduler with every job registered. Later milestones add their jobs here. */
     public function scheduler(): Scheduler
     {
@@ -170,8 +180,14 @@ final class App
         $dunning = new Dunning($this->db(), fn(int $id) => $mailer->sendInvoice($id, true), fn(int $id) => $mailer->sendOverdue($id), fn() => (string) $this->settings()->get('late_fee_percent', ''));
         $today = fn(): string => Format::today($this->timezone());
         $tz = fn(): string => (string) $this->settings()->get('timezone', 'Africa/Lagos');
+        $domainMail = new \ResellerBill\Domains\DomainMailer($this->db(), $this->settings(), $this->mailer(), (string) $this->config->get('app_url', ''));
+        $domainReminders = new \ResellerBill\Domains\DomainReminders($this->db(), $this->settings(), [$domainMail, 'toClient'], [$domainMail, 'toAdmin']);
         return new Scheduler($this->db(), $this->settings(), $this->root . '/storage/logs', [
+            'domains_sync' => fn() => 'domains added: ' . $this->domains()->syncServices(),
+            'domain_checks' => fn() => $this->domains()->refreshDue(40, 20),
+            'domain_reminders' => fn() => $domainReminders->run($today()),
             'renewal_invoices' => fn() => $renewals->run(\ResellerBill\Core\Format::today($tz())),
+            'domain_invoices' => fn() => (new \ResellerBill\Domains\DomainBilling($this->db()))->run($today(), $this->invoicing(), fn(int $id) => $mailer->sendInvoice($id)),
             'reminders' => fn() => $dunning->reminders($today(), $this->reminderSteps()),
             'overdue' => fn() => $dunning->markOverdue($today()),
             'suspend' => fn() => $this->lifecycle()->suspendOverdue($today(), (int) $this->settings()->get('grace_days', '3')),
