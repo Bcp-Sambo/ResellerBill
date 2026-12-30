@@ -110,7 +110,14 @@ final class ServicesController extends BaseController
             $i['d'] = Invoicing::describe($i, $today);
         }
         unset($i);
+        $prices = \ResellerBill\Domains\Domains::priceList($db);
+        $domains = $db->all('SELECT * FROM domains WHERE service_id = ? ORDER BY domain', [$s['id']]);
+        foreach ($domains as &$dom) {
+            $dom['price'] = \ResellerBill\Domains\Domains::priceFor($dom, $prices);
+        }
+        unset($dom);
         return $this->page($r, 'admin/service', [
+            'domains' => $domains,
             's' => $s, 'invoices' => $invoices,
             'addons' => $db->all('SELECT * FROM service_addons WHERE service_id = ? ORDER BY id', [$s['id']]),
             'catalog' => $db->all("SELECT * FROM addons WHERE billing = 'recurring' AND id NOT IN (SELECT addon_id FROM service_addons WHERE service_id = ?) ORDER BY sort, id", [$s['id']]),
@@ -161,6 +168,74 @@ final class ServicesController extends BaseController
             $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.addon_add', (string) $id, $r->ip(), ['addon_id' => (int) $a['id'], 'price_kobo' => $price]);
         }
         Flash::set('ok', $n > 0 ? 'Added. It appears on the next renewal invoice.' : 'This service already has that add-on.');
+        return Response::redirect($r->url('admin/services/' . $id));
+    }
+
+    /** When the hosting is next due. Imported accounts often need this corrected. */
+    public function setDue(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $db = $this->app->db();
+        $id = (int) ($params['id'] ?? 0);
+        $due = $r->input('due');
+        $d = \DateTime::createFromFormat('!Y-m-d', $due);
+        $s = $db->one('SELECT next_due_date FROM services WHERE id = ?', [$id]);
+        if ($s === null || $d === false || $d->format('Y-m-d') !== $due) {
+            Flash::set('bad', 'Choose the next due date.');
+            return Response::redirect($r->url('admin/services/' . $id));
+        }
+        $old = $s['next_due_date'];
+        $db->run('UPDATE services SET next_due_date = ? WHERE id = ?', [$due, $id]);
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'service.due', (string) $id, $r->ip(), ['from' => $old, 'to' => $due]);
+        $open = $db->value("SELECT number FROM invoices WHERE service_id = ? AND renewal_for = ? AND status IN ('sent', 'overdue')", [$id, $old]);
+        Flash::set($open && $old !== $due ? 'warn' : 'ok', $open && $old !== $due ? "Date saved. $open was made for the old date: cancel it if it is wrong." : 'Next due date saved.');
+        return Response::redirect($r->url('admin/services/' . $id));
+    }
+
+    public function addDomain(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $back = Response::redirect($r->url('admin/services/' . $id));
+        $typed = trim($r->input('price'));
+        $kobo = $typed === '' ? null : \ResellerBill\Core\Money::parseNaira($typed);
+        if ($typed !== '' && ($kobo === null || $kobo < 100 || $kobo % 100 !== 0)) {
+            Flash::set('bad', 'Enter the domain price as a whole number of naira.');
+            return $back;
+        }
+        $domains = $this->app->domains();
+        $domains->syncServices(); // the account's own domain first
+        $res = $domains->attach(mb_substr(trim($r->input('domain')), 0, 253), $id);
+        if ($res['error'] !== '') {
+            Flash::set('bad', $res['error']);
+            return $back;
+        }
+        $this->app->db()->run('UPDATE domains SET managed_by = ? WHERE id = ?', [$r->input('managed_by') === 'client' ? 'client' : 'reseller', $res['id']]);
+        if ($kobo !== null) {
+            $domains->setDomainPrice($res['id'], $kobo, (int) $this->admin()['id']);
+        }
+        $found = $domains->refresh($res['id']);
+        $this->app->audit()->log('admin', (int) $this->admin()['id'], 'domain.attach', (string) $id, $r->ip(), ['domain_id' => $res['id']]);
+        Flash::set($found?->expiresAt ? 'ok' : 'warn', $found?->expiresAt ? 'Domain added. It expires ' . Format::date($found->expiresAt) . '.' : 'Domain added. Its expiry date could not be read yet.');
+        return $back;
+    }
+
+    /** Takes an extra domain off the account. It stays tracked for the same client. */
+    public function unlinkDomain(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        $n = $this->app->db()->run('UPDATE domains d JOIN services s ON s.id = d.service_id SET d.service_id = NULL WHERE d.id = ? AND s.id = ? AND d.domain <> s.domain', [(int) ($params['did'] ?? 0), $id])->rowCount();
+        if ($n > 0) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'domain.unlink', (string) $id, $r->ip());
+        }
+        Flash::set('ok', $n > 0 ? 'Removed from this account. It is still tracked under Domains.' : 'Nothing to remove.');
         return Response::redirect($r->url('admin/services/' . $id));
     }
 

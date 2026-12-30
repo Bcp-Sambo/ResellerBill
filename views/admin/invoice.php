@@ -18,6 +18,9 @@ $unpaid = in_array($inv['status'], ['sent', 'overdue'], true);
     <?php if ($inv['status'] === 'draft'): ?>
       <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/send"><?= $csrf->field() ?><button class="btn">Send to client</button></form>
     <?php endif; ?>
+    <?php if ($inv['order_id'] === null && in_array($inv['status'], ['draft', 'sent', 'overdue'], true)): ?>
+      <form method="post" action="<?= e($base) ?>/admin/invoices/<?= (int) $inv['id'] ?>/cancel" onsubmit="return confirm('Cancel <?= e($inv['number']) ?>? If the charge is still due, the scheduled task raises a new invoice for it.')"><?= $csrf->field() ?><button class="btn2">Cancel invoice</button></form>
+    <?php endif; ?>
   </div>
 </section>
 

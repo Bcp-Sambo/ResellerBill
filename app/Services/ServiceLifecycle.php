@@ -101,7 +101,7 @@ final class ServiceLifecycle
         $rows = $this->db->all(
             "SELECT s.id, MIN(i.id) AS invoice_id FROM services s
              JOIN invoices i ON i.service_id = s.id AND i.kind = 'renewal' AND i.status IN ('sent', 'overdue')
-             WHERE s.status = 'active' AND s.auto_suspend = 1 AND i.due_date < DATE_SUB(?, INTERVAL ? DAY)
+             WHERE s.status = 'active' AND s.auto_suspend = 1 AND GREATEST(i.due_date, COALESCE(i.renewal_for, i.due_date)) < DATE_SUB(?, INTERVAL ? DAY)
              GROUP BY s.id ORDER BY s.id LIMIT 50",
             [$today, $graceDays]
         );
@@ -127,7 +127,7 @@ final class ServiceLifecycle
     {
         $rows = $this->db->all(
             "SELECT s.id FROM services s WHERE s.status = 'suspended' AND s.suspend_reason = 'overdue'" . ($onlyServiceId ? ' AND s.id = ' . (int) $onlyServiceId : '') . "
-               AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.service_id = s.id AND i.kind = 'renewal' AND i.status IN ('sent', 'overdue') AND i.due_date < ?)
+               AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.service_id = s.id AND i.kind = 'renewal' AND i.status IN ('sent', 'overdue') AND GREATEST(i.due_date, COALESCE(i.renewal_for, i.due_date)) < ?)
              ORDER BY s.id LIMIT 50",
             [$today]
         );

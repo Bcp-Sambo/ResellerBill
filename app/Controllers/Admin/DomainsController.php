@@ -47,7 +47,7 @@ final class DomainsController extends BaseController
             $counts[$k] = (int) $db->value("SELECT COUNT(*) FROM domains d WHERE $w", $args[$k] ?? []);
         }
         $rows = $db->all(
-            "SELECT d.*, c.name AS client_name, p.name AS package_name, s.status AS service_status, i.number AS invoice_number, i.status AS invoice_status
+            "SELECT d.*, c.name AS client_name, p.name AS package_name, s.status AS service_status, s.price_kobo AS hosting_kobo, s.next_due_date, i.number AS invoice_number, i.status AS invoice_status
              FROM domains d LEFT JOIN clients c ON c.id = d.client_id LEFT JOIN services s ON s.id = d.service_id
              LEFT JOIN packages p ON p.id = s.package_id LEFT JOIN invoices i ON i.id = d.renewal_invoice_id
              WHERE {$where[$filter]} ORDER BY d.expires_at IS NULL, d.expires_at, d.domain LIMIT 500",
@@ -261,13 +261,21 @@ final class DomainsController extends BaseController
         if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
             return $redirect;
         }
-        $d = $this->app->db()->one('SELECT id, client_id, managed_by FROM domains WHERE id = ?', [(int) ($params['id'] ?? 0)]);
+        $d = $this->app->db()->one('SELECT * FROM domains WHERE id = ?', [(int) ($params['id'] ?? 0)]);
         if ($d === null) {
             return Response::html('Page not found', 404);
         }
         if ($d['client_id'] === null || $d['managed_by'] !== 'reseller') {
             Flash::set('warn', $d['client_id'] === null ? 'Link this domain to a client first.' : 'The client manages this domain, so it is not billed.');
             return Response::redirect($r->url('admin/domains'));
+        }
+        // With hosting to bill, raise the same combined renewal the scheduler would, so the hosting date moves when it is paid.
+        $billing = new \ResellerBill\Domains\DomainBilling($this->app->db());
+        $price = Domains::priceFor($d, Domains::priceList($this->app->db()));
+        if ($price !== null && $d['expires_at'] !== null && ($id = $billing->withHosting($d, $this->app->invoicing())) !== null) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.create', (string) $id, $r->ip());
+            Flash::set('ok', 'Invoice created with the hosting and domain together. Press Send reminder to email it.');
+            return Response::redirect($r->url('admin/invoices/' . $id));
         }
         return Response::redirect($r->url('admin/invoices?new=1&domain=' . (int) $d['id']));
     }

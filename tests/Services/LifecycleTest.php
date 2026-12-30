@@ -188,6 +188,17 @@ final class LifecycleTest extends DbTestCase
         $this->assertSame('active', $this->db->value('SELECT status FROM services WHERE id = ?', [$sid]));
     }
 
+    public function testHostingBilledEarlyIsNotSuspendedBeforeItsOwnDueDate(): void
+    {
+        $this->boot();
+        $sid = $this->service('early', '2027-06-01', 1, 'yearly');
+        $this->inv->createRenewal($this->db->one("SELECT s.*, 'Starter' AS package_name FROM services s WHERE id = ?", [$sid]), '2027-02-01');
+        $this->jobs('2027-04-01');
+        $this->assertSame('active', $this->db->value('SELECT status FROM services WHERE id = ?', [$sid]), 'hosting is still paid for');
+        $this->jobs('2027-06-05');
+        $this->assertSame('suspended', $this->db->value('SELECT status FROM services WHERE id = ?', [$sid]));
+    }
+
     public function testAutoSuspendOffIsNeverSuspended(): void
     {
         $this->boot();

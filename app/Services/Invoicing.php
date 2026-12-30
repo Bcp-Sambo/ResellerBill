@@ -65,8 +65,9 @@ final class Invoicing
      * Creates the renewal invoice for a service's current due date. Returns null if it already exists.
      * Safe to call any number of times: the database allows only one per service and due date.
      * @param array<string,mixed> $service row from services joined with package name
+     * @param ?string $payBy an earlier payment date, when a domain on the invoice expires before the hosting is due
      */
-    public function createRenewal(array $service): ?int
+    public function createRenewal(array $service, ?string $payBy = null): ?int
     {
         $due = (string) $service['next_due_date'];
         $desc = sprintf('%s hosting, %s (%s renewal)', $service['package_name'] ?? 'Hosting', $service['domain'], $service['cycle']);
@@ -76,9 +77,10 @@ final class Invoicing
             $items[] = ['description' => $x['name'] . ' (' . $service['cycle'] . ' renewal)', 'qty' => 1, 'unit_kobo' => (int) $x['price_kobo']] + $period;
         }
         $billing = new \ResellerBill\Domains\DomainBilling($this->db);
-        $domainLines = $billing->linesForRenewal((int) $service['id'], $due);
+        $domainLines = $billing->linesForRenewal((int) $service['id'], $due, (string) $service['cycle']);
         foreach ($domainLines as $line) {
-            $items[] = ['description' => $line['description'], 'qty' => 1, 'unit_kobo' => $line['unit_kobo']];
+            unset($line['domain_id']);
+            $items[] = $line;
         }
         try {
             $id = $this->create([
@@ -86,7 +88,7 @@ final class Invoicing
                 'service_id' => (int) $service['id'],
                 'kind' => 'renewal',
                 'status' => 'sent',
-                'due_date' => $due,
+                'due_date' => $payBy ?? $due,
                 'renewal_for' => $due,
                 'items' => $items,
             ]);
@@ -109,6 +111,19 @@ final class Invoicing
         $n = (int) $db->value("SELECT value FROM counters WHERE name = 'invoice' FOR UPDATE") + 1;
         $db->run("UPDATE counters SET value = ? WHERE name = 'invoice'", [$n]);
         return 'INV-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Voids an unpaid invoice and frees its renewal date and domains, so they can be billed again. */
+    public function cancel(int $invoiceId): bool
+    {
+        return (bool) $this->db->transaction(function (Db $db) use ($invoiceId): bool {
+            $n = $db->run("UPDATE invoices SET status = 'void', renewal_for = NULL WHERE id = ? AND order_id IS NULL AND status IN ('draft', 'sent', 'overdue')", [$invoiceId])->rowCount();
+            if ($n !== 1) {
+                return false;
+            }
+            $db->run('UPDATE domains SET renewal_invoice_id = NULL, billed_for_expiry = NULL WHERE renewal_invoice_id = ?', [$invoiceId]);
+            return true;
+        });
     }
 
     /** Moves a draft to sent. */

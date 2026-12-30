@@ -207,7 +207,8 @@ final class InvoicesController extends BaseController
             return 'Enter the domain price as a whole number of naira.';
         }
         return ['name' => $name, 'id' => $row === null ? null : (int) $row['id'], 'kobo' => $kobo,
-            'line' => ['description' => \ResellerBill\Domains\DomainBilling::description($name), 'qty' => 1, 'unit_kobo' => $kobo]];
+            'line' => ['description' => \ResellerBill\Domains\DomainBilling::description($name), 'qty' => 1, 'unit_kobo' => $kobo]
+                + ($row !== null && $row['expires_at'] !== null ? \ResellerBill\Domains\DomainBilling::coverage((string) $row['expires_at']) : [])];
     }
 
     private function saveDomainBill(array $bill, int $clientId, int $invoiceId, Request $r): void
@@ -300,6 +301,22 @@ final class InvoicesController extends BaseController
             Flash::set($ok ? 'ok' : 'warn', $ok ? "Reminder for {$inv['number']} sent." : 'The email could not be sent. Check your email settings.');
         }
         return Response::redirect($r->url('admin/invoices'));
+    }
+
+    /** Cancels an unpaid invoice. A renewal or domain charge that is still due is raised again by the scheduler. */
+    public function cancel(Request $r, array $params): Response
+    {
+        if ($redirect = $this->guard($r) ?? $this->badCsrf($r)) {
+            return $redirect;
+        }
+        $id = (int) ($params['id'] ?? 0);
+        if ($this->app->invoicing()->cancel($id)) {
+            $this->app->audit()->log('admin', (int) $this->admin()['id'], 'invoice.cancel', (string) $id, $r->ip());
+            Flash::set('ok', 'Invoice cancelled.');
+        } else {
+            Flash::set('warn', 'Only an unpaid invoice that is not part of an online order can be cancelled.');
+        }
+        return Response::redirect($r->url('admin/invoices/' . $id));
     }
 
     public function send(Request $r, array $params): Response

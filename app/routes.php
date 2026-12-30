@@ -62,6 +62,7 @@ return static function (Router $router, App $app): void {
     $router->get('/admin/invoices/{id}', fn($r, $p) => (new InvoicesController($app))->show($r, $p));
     $router->post('/admin/invoices/{id}/paid', fn($r, $p) => (new InvoicesController($app))->markPaid($r, $p));
     $router->post('/admin/invoices/{id}/remind', fn($r, $p) => (new InvoicesController($app))->remind($r, $p));
+    $router->post('/admin/invoices/{id}/cancel', fn($r, $p) => (new InvoicesController($app))->cancel($r, $p));
     $router->post('/admin/invoices/{id}/send', fn($r, $p) => (new InvoicesController($app))->send($r, $p));
     $router->post('/admin/orders/{id}/retry', fn($r, $p) => (new OrdersController($app))->retry($r, $p));
     $router->post('/admin/settings/test-cron', fn($r) => (new SettingsController($app))->testCron($r));
@@ -80,6 +81,9 @@ return static function (Router $router, App $app): void {
     $router->post('/admin/services', fn($r) => (new ServicesController($app))->store($r));
     $router->get('/admin/services/{id}', fn($r, $p) => (new ServicesController($app))->show($r, $p));
     $router->post('/admin/services/{id}/auto-suspend', fn($r, $p) => (new ServicesController($app))->setAutoSuspend($r, $p));
+    $router->post('/admin/services/{id}/due', fn($r, $p) => (new ServicesController($app))->setDue($r, $p));
+    $router->post('/admin/services/{id}/domains', fn($r, $p) => (new ServicesController($app))->addDomain($r, $p));
+    $router->post('/admin/services/{id}/domains/{did}/remove', fn($r, $p) => (new ServicesController($app))->unlinkDomain($r, $p));
     $router->post('/admin/services/{id}/price', fn($r, $p) => (new ServicesController($app))->setPrice($r, $p));
     $router->post('/admin/services/{id}/addons', fn($r, $p) => (new ServicesController($app))->addAddon($r, $p));
     $router->post('/admin/services/{id}/addons/{aid}/remove', fn($r, $p) => (new ServicesController($app))->removeAddon($r, $p));

@@ -79,7 +79,7 @@ final class InvoiceMailer
                 $auto = $this->db->value('SELECT auto_suspend FROM services WHERE id = ?', [$inv['service_id']]);
                 $grace = (int) $this->settings->get('grace_days', '3');
                 if ((int) $auto === 1) {
-                    $data['suspendOn'] = date('Y-m-d', strtotime($inv['due_date'] . ' +' . ($grace + 1) . ' days'));
+                    $data['suspendOn'] = date('Y-m-d', strtotime(max($inv['due_date'], $inv['renewal_for'] ?? '') . ' +' . ($grace + 1) . ' days'));
                 }
             }
             $number = $inv['number'];

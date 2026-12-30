@@ -23,10 +23,11 @@ final class DomainMailer
         $subject = $expired
             ? ($daysLeft === 0 ? "$domain expires today" : "$domain has expired")
             : "$domain expires in $daysLeft day" . ($daysLeft === 1 ? '' : 's');
+        $term = \ResellerBill\Services\Invoicing::termText(...array_values(DomainBilling::coverage((string) $d['expires_at'])));
         $what = $d['managed_by'] === 'client'
             ? 'You manage this domain yourself, so please renew it with your domain provider before it expires.'
             : 'We manage this domain for you. Please pay its renewal invoice when you receive it, or contact us if you have questions.';
-        $text = "Hello {$d['client_name']},\n\nYour domain $domain " . ($expired ? "expires on or expired on $date." : "expires on $date.") . "\n\n$what\n\n$company";
+        $text = "Hello {$d['client_name']},\n\nYour domain $domain " . ($expired ? "expires on or expired on $date." : "expires on $date.") . "\n\nDomain renewal: $domain - $term\n\n$what\n\n$company";
         $this->mailer->send((string) $d['client_email'], $subject, $this->html($text), $text, $expired ? 'domain_expired' : 'domain_expiring');
     }
 
@@ -39,7 +40,8 @@ final class DomainMailer
         $n = count($domains);
         $subject = $step === 0 ? "$n domain" . ($n === 1 ? '' : 's') . ' expiring today' : "$n domain" . ($n === 1 ? '' : 's') . " expiring within $step days";
         $lines = array_map(
-            fn(array $d) => sprintf('%s - %s - %s - %s', $d['domain'], Format::date((string) $d['expires_at']), $d['client_name'] ?? 'not linked', $d['managed_by'] === 'client' ? 'client renews' : 'you renew'),
+            fn(array $d) => sprintf('%s - expires %s - %s - %s - renewal covers %s', $d['domain'], Format::date((string) $d['expires_at']), $d['client_name'] ?? 'not linked', $d['managed_by'] === 'client' ? 'client renews' : 'you renew',
+                \ResellerBill\Services\Invoicing::termText(...array_values(DomainBilling::coverage((string) $d['expires_at'])))),
             $domains
         );
         $text = "$subject:\n\n" . implode("\n", $lines) . "\n\nOpen your domains: " . rtrim($this->appUrl, '/') . '/admin/domains';

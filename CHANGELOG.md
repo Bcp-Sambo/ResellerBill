@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Change: a domain you manage is billed on the same invoice as its hosting, whichever comes due first.
+- New: add more domains to a hosting account, or move one, from the account page.
+- New: change an account’s next due date, and cancel an unpaid invoice.
+- Domain lines and domain reminder emails now show the period the renewal covers.
+
 ## 1.2.0
 
 - New: Domains. Every hosting account's domain is tracked, with its expiry date from the public registry. Check up to 100 domains at once, export to CSV.

@@ -22,8 +22,10 @@ final class Domains
     public function syncServices(): int
     {
         $rows = $this->db->all(
-            "SELECT s.id, s.client_id, s.domain, s.source FROM services s LEFT JOIN domains d ON d.service_id = s.id
-             WHERE d.id IS NULL AND s.domain <> '' AND s.status <> 'cancelled' ORDER BY s.id"
+            "SELECT s.id, s.client_id, s.domain, s.source FROM services s
+             WHERE s.domain <> '' AND s.status <> 'cancelled'
+               AND NOT EXISTS (SELECT 1 FROM domains d WHERE d.domain = s.domain)
+             ORDER BY s.id"
         );
         $added = 0;
         foreach ($rows as $s) {
@@ -184,6 +186,34 @@ final class Domains
             $this->apply($id, $c, $c->status !== 'unknown');
         }
         return '';
+    }
+
+    /**
+     * Puts a domain on a hosting account: tracks it if it is new, otherwise moves it there.
+     * The account's client becomes the domain's client.
+     * @return array{error:string, id:int}
+     */
+    public function attach(string $domain, int $serviceId): array
+    {
+        $name = DomainName::normalise($domain);
+        if ($name === null) {
+            return ['error' => "$domain is not a valid domain name.", 'id' => 0];
+        }
+        [$sid, $cid] = $this->link($serviceId, null);
+        if ($sid === null) {
+            return ['error' => 'Hosting account not found.', 'id' => 0];
+        }
+        $row = $this->db->one('SELECT id, client_id, renewal_invoice_id FROM domains WHERE domain = ?', [$name]);
+        if ($row === null) {
+            $error = $this->track($name, $sid);
+            return ['error' => $error, 'id' => (int) $this->db->value('SELECT id FROM domains WHERE domain = ?', [$name])];
+        }
+        // An invoice already raised to another client says nothing about this one.
+        if ((int) $row['client_id'] !== (int) $cid) {
+            $this->db->run('UPDATE domains SET renewal_invoice_id = NULL, billed_for_expiry = NULL WHERE id = ?', [$row['id']]);
+        }
+        $this->db->run('UPDATE domains SET service_id = ?, client_id = ? WHERE id = ?', [$sid, $cid, $row['id']]);
+        return ['error' => '', 'id' => (int) $row['id']];
     }
 
     /** A service always decides the client. @return array{0:?int,1:?int} */

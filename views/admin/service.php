@@ -15,7 +15,9 @@ $active = $s['status'] === 'active';
     <div><div class="muted">cPanel user</div><div><?= e($s['cpanel_user']) ?></div></div>
     <div><div class="muted">Package</div><div><?= e($s['package_name']) ?> · <?= e($s['cycle']) ?></div></div>
     <div><div class="muted">Price</div><div><?= e(Money::format((int) $s['price_kobo'])) ?> per <?= $s['cycle'] === 'yearly' ? 'year' : 'month' ?></div></div>
-    <div><div class="muted">Next due</div><div><?= e(Format::date($s['next_due_date'])) ?></div></div>
+    <div><div class="muted">Next due</div><div><?= e(Format::date($s['next_due_date'])) ?></div>
+      <form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/due" class="row" style="margin-top:6px"><?= $csrf->field() ?>
+        <input type="date" name="due" class="field" aria-label="Next due date" value="<?= e((string) $s['next_due_date']) ?>" required style="width:170px;height:36px"><button class="btn2" style="height:36px">Change date</button></form></div>
     <?php if ($suspended): ?><div><div class="muted">Suspended</div><div><?= e(Format::date($s['suspended_at'])) ?> · <?= $s['suspend_reason'] === 'overdue' ? 'unpaid invoice (restores itself on payment)' : ($s['suspend_reason'] === 'manual' ? 'by an admin (only an admin can restore it)' : 'reason unknown') ?></div></div><?php endif; ?>
   </div>
   <div class="row">
@@ -23,6 +25,27 @@ $active = $s['status'] === 'active';
     <?php if ($active): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/password-reset"><?= $csrf->field() ?><button class="btn2">Ask customer to set a cPanel password</button></form><?php endif; ?>
     <?php if ($suspended): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/unsuspend"><?= $csrf->field() ?><button class="btn">Unsuspend</button></form><?php endif; ?>
   </div>
+</section>
+
+<section class="card section" id="domains" aria-label="Domains">
+  <h2>Domains</h2>
+  <p class="sub">Domains that belong to this hosting account. The ones you manage are billed on the same invoice as the hosting.</p>
+  <?php if ($domains): ?>
+  <div style="overflow-x:auto"><table><thead><tr><th>Domain</th><th>Managed by</th><th>Expires</th><th>Renewal price</th><th></th></tr></thead><tbody>
+  <?php foreach ($domains as $x): ?>
+    <tr><td style="font-weight:500"><?= e($x['domain']) ?></td><td><?= $x['managed_by'] === 'client' ? 'Client' : 'You' ?></td><td style="white-space:nowrap"><?= $x['expires_at'] ? e(Format::date($x['expires_at'])) : 'Unknown' ?></td>
+      <td><?= $x['managed_by'] === 'client' ? 'Not billed' : ($x['price'] === null ? 'No price set' : e(Money::format((int) $x['price']))) ?></td>
+      <td style="text-align:right"><?php if ($x['domain'] !== strtolower($s['domain'])): ?><form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/domains/<?= (int) $x['id'] ?>/remove" style="display:inline"><?= $csrf->field() ?><button class="btn2" style="height:36px">Remove</button></form><?php endif; ?></td></tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <?php endif; ?>
+  <form method="post" action="<?= e($base) ?>/admin/services/<?= (int) $s['id'] ?>/domains" class="row" style="margin-top:12px"><?= $csrf->field() ?>
+    <input name="domain" class="field" placeholder="example.com.ng" aria-label="Domain to add" required style="width:240px">
+    <select name="managed_by" class="field" aria-label="Who manages it" style="width:auto"><option value="reseller">I manage it</option><option value="client">Client manages it</option></select>
+    <input name="price" class="field" inputmode="numeric" placeholder="Price ₦ (optional)" aria-label="Renewal price in naira" style="width:180px">
+    <button class="btn2">Add domain</button>
+  </form>
+  <p class="muted" style="font-size:13px">A domain already listed under another account is moved here.</p>
 </section>
 
 <section class="card section" aria-label="Price">

@@ -221,7 +221,7 @@ final class DomainsTest extends DbTestCase
         $this->assertSame(2400000, (int) $this->db->value('SELECT total_kobo FROM invoices WHERE id = ?', [(new Invoicing($this->db))->createRenewal($svc)]), 'hosting is still invoiced');
     }
 
-    public function testFarApartDomainGetsItsOwnInvoiceWithoutAService(): void
+    public function testDomainBringsTheHostingForwardSoBothAreOnOneInvoice(): void
     {
         $this->setUpDomains();
         $sid = $this->service('far.ng', '2027-11-01');
@@ -234,9 +234,55 @@ final class DomainsTest extends DbTestCase
         $this->assertSame('domain invoices created: 1', $billing->run('2026-12-20', new Invoicing($this->db), $notify));
         $this->assertSame('domain invoices created: 0', $billing->run('2026-12-21', new Invoicing($this->db), $notify));
         $inv = $this->db->one('SELECT * FROM invoices WHERE id = ?', [$sent[0]]);
-        $this->assertSame(null, $inv['service_id'], 'an unpaid domain must never suspend hosting');
+        $this->assertSame('renewal', $inv['kind']);
+        $this->assertSame(5200000, (int) $inv['total_kobo']);
+        $this->assertSame('2027-02-01', $inv['due_date'], 'payable before the domain expires');
+        $this->assertSame('2027-11-01', $inv['renewal_for']);
+        $periods = $this->db->all('SELECT period_start, period_end FROM invoice_items WHERE invoice_id = ? ORDER BY id', [$inv['id']]);
+        $this->assertSame(['period_start' => '2027-11-01', 'period_end' => '2028-10-31'], $periods[0]);
+        $this->assertSame(['period_start' => '2027-02-01', 'period_end' => '2028-01-31'], $periods[1]);
+    }
+
+    public function testDomainWithNoHostingToBillGoesAlone(): void
+    {
+        $this->setUpDomains();
+        $sid = $this->service('free.ng', '2027-11-01');
+        $this->db->run('UPDATE services SET price_kobo = 0 WHERE id = ?', [$sid]);
+        $this->tracked('free.ng', '2027-02-01', $sid);
+        $this->domains->setExtensionPrice('ng', 2800000, false, null);
+        (new DomainBilling($this->db))->run('2026-12-20', new Invoicing($this->db), function (int $id): void {});
+        $inv = $this->db->one('SELECT * FROM invoices');
         $this->assertSame('domain', $inv['kind']);
-        $this->assertSame('2027-02-01', $inv['due_date']);
+        $this->assertSame(null, $inv['service_id'], 'an unpaid domain never suspends hosting');
+    }
+
+    public function testASecondDomainCanBeAddedToAnAccountAndMoved(): void
+    {
+        $this->setUpDomains();
+        $sid = $this->service('main.ng');
+        $this->assertSame('', $this->domains->attach('Extra.com.ng', $sid)['error']);
+        $this->domains->syncServices();
+        $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM domains WHERE service_id = ?', [$sid]));
+        $other = $this->service('second.ng', '2027-03-01', 'second');
+        $this->domains->attach('extra.com.ng', $other);
+        $this->assertSame($other, (int) $this->row('extra.com.ng')['service_id']);
+    }
+
+    public function testACancelledInvoiceCanBeRaisedAgain(): void
+    {
+        $this->setUpDomains();
+        $sid = $this->service('again.ng', '2027-03-01');
+        $this->tracked('again.ng', '2027-03-05', $sid);
+        $this->domains->setExtensionPrice('ng', 2800000, false, null);
+        $invoicing = new Invoicing($this->db);
+        $svc = $this->db->one('SELECT * FROM services WHERE id = ?', [$sid]);
+        $first = $invoicing->createRenewal($svc);
+        $this->assertSame(true, $invoicing->cancel($first));
+        $this->assertSame(null, $this->row('again.ng')['billed_for_expiry']);
+        $second = $invoicing->createRenewal($svc);
+        $this->assertSame(5200000, (int) $this->db->value('SELECT total_kobo FROM invoices WHERE id = ?', [$second]));
+        $invoicing->markPaid($second, 'manual', 'ref-1');
+        $this->assertSame(false, $invoicing->cancel($second), 'a paid invoice stays');
     }
 
     public function testReminderGoesOncePerStepAndAgainAfterRenewal(): void

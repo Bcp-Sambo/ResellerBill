@@ -15,7 +15,7 @@ $linkOptions = function (?int $serviceId, ?int $clientId) use ($services, $clien
 <?php };
 $pill = fn(string $k, string $label) => '<a class="btn2" href="' . e($base) . '/admin/domains' . ($k === 'all' ? '' : '?filter=' . $k) . '#tracked"' . ($filter === $k ? ' aria-current="true"' : '') . '>' . e($label) . ' ' . (int) $counts[$k] . '</a>';
 ?>
-<div class="page-head"><div><h1>Domains</h1><p>When every client domain expires. Domains on your hosting accounts are tracked automatically.</p></div></div>
+<div class="page-head"><div><h1>Domains</h1><p>When every client domain expires. Domains on your hosting accounts are tracked automatically. To add another domain to an account, open the account under its client.</p></div></div>
 
 <?php if ($whoisBlocked): ?><p class="alert warn">Your host blocks WHOIS (port 43), so only extensions with RDAP can be checked. Most, including .ng and .com, still work.</p><?php endif; ?>
 
@@ -82,7 +82,8 @@ $pill = fn(string $k, string $label) => '<a class="btn2" href="' . e($base) . '/
     <?php foreach ($rows as $d): $id = (int) $d['id']; $f = "f$id"; $paidNow = $d['billed_for_expiry'] !== null && $d['billed_for_expiry'] === $d['expires_at']; ?>
       <tr>
         <td style="font-weight:500"><?= e($d['domain']) ?><?php if ($d['registrar']): ?><div class="muted" style="font-size:12px"><?= e($d['registrar']) ?></div><?php endif; ?></td>
-        <td><?= e($d['client_name'] ?? 'Not linked') ?><?php if ($d['package_name']): ?><div class="muted" style="font-size:12px"><?= e($d['package_name'] . ' · ' . $d['service_status']) ?></div><?php endif; ?></td>
+        <td><?= e($d['client_name'] ?? 'Not linked') ?><?php if ($d['package_name']): ?><div class="muted" style="font-size:12px"><a class="lnk" href="<?= e($base) ?>/admin/services/<?= (int) $d['service_id'] ?>#domains"><?= e($d['package_name'] . ' · ' . $d['service_status']) ?></a></div>
+          <div class="muted" style="font-size:12px"><?= (int) $d['hosting_kobo'] < 1 ? 'Hosting has no price: domain billed alone' : ($d['next_due_date'] === null ? 'Hosting has no due date: domain billed alone' : 'Hosting due ' . e(Format::date($d['next_due_date']))) ?></div><?php endif; ?></td>
         <td><form method="post" action="<?= e($base) ?>/admin/domains/<?= $id ?>/update" id="<?= $f ?>"><?= $csrf->field() ?></form>
           <select name="managed_by" form="<?= $f ?>" class="field" aria-label="Who manages <?= e($d['domain']) ?>" style="height:36px;width:100px;font-size:13px">
             <option value="reseller">You</option><option value="client"<?= $d['managed_by'] === 'client' ? ' selected' : '' ?>>Client</option></select></td>
@@ -92,7 +93,7 @@ $pill = fn(string $k, string $label) => '<a class="btn2" href="' . e($base) . '/
         <td><span class="chip <?= e($d['d']['tone']) ?>"><?= e($d['d']['label']) ?></span>
           <?php if ($paidNow && $d['invoice_status'] === 'paid'): ?><div><span class="chip warn">Paid, renew at registrar</span></div>
           <?php elseif ($paidNow && in_array($d['invoice_status'], ['sent', 'overdue', 'draft'], true)): ?><div class="muted" style="font-size:12px">Invoiced <a class="lnk" href="<?= e($base) ?>/admin/invoices/<?= (int) $d['renewal_invoice_id'] ?>"><?= e($d['invoice_number']) ?></a></div><?php endif; ?></td>
-        <td style="white-space:nowrap">
+        <td style="min-width:200px">
           <button class="btn2" form="<?= $f ?>" style="height:34px">Save</button>
           <?php if ($d['soon'] && $d['managed_by'] === 'reseller' && $d['client_name'] !== null && !($paidNow && in_array($d['invoice_status'], ['draft', 'sent', 'overdue', 'paid'], true))): ?>
             <form method="post" action="<?= e($base) ?>/admin/domains/<?= $id ?>/invoice" style="display:inline"><?= $csrf->field() ?><button class="btn2" style="height:34px">Create renewal invoice</button></form>

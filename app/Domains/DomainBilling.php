@@ -9,16 +9,15 @@ use ResellerBill\Core\Format;
 use ResellerBill\Services\Invoicing;
 
 /**
- * When a domain the reseller manages is billed. It joins the hosting renewal invoice when the two dates are
- * close; otherwise it gets its own invoice 60 days before expiry. Each expiry date is billed once.
- * Client-managed domains and domains with no price are never billed.
+ * When a domain the reseller manages is billed. It travels with the hosting it is linked to, on one invoice,
+ * whichever of the two comes up first: the hosting renewal picks the domain up, or the domain (60 days before
+ * expiry) brings the next hosting renewal forward. It is billed on its own only when there is no hosting to
+ * join. Each expiry date is billed once. Client-managed domains and domains with no price are never billed.
  */
 final class DomainBilling
 {
-    /** Bundle when the domain expires no more than this long after the hosting is due... */
-    public const AFTER_DAYS = 30;
-    /** ...and not more than this long before it, so nobody is asked to pay well after the domain lapsed. */
-    public const BEFORE_DAYS = 7;
+    /** A domain this far past expiry is not added to a hosting invoice. */
+    private const LAPSED_DAYS = 30;
 
     public function __construct(private Db $db) {}
 
@@ -37,26 +36,35 @@ final class DomainBilling
         return $status !== 'void';
     }
 
-    private static function close(string $expires, string $hostingDue): bool
+    /** Does this expiry belong to the hosting period that starts on $hostingDue? */
+    private static function together(string $expires, string $hostingDue, string $cycle): bool
     {
         $gap = Format::daysBetween($hostingDue, $expires);
-        return $gap >= -self::BEFORE_DAYS && $gap <= self::AFTER_DAYS;
+        // Negative: the domain expires before the hosting is due, so the hosting is brought forward with it.
+        return $cycle === 'yearly' ? abs($gap) <= 366 : $gap >= -31 && $gap <= Domains::SOON_DAYS;
+    }
+
+    /** The year a renewal pays for: from the old expiry date. @return array{period_start:string, period_end:string} */
+    public static function coverage(string $expires): array
+    {
+        return Invoicing::period($expires, 'yearly');
     }
 
     /**
      * Domain lines to add to a hosting renewal invoice due on $due.
-     * @return array<int, array{domain_id:int, description:string, qty:int, unit_kobo:int}>
+     * @return array<int, array{domain_id:int, description:string, qty:int, unit_kobo:int, period_start:string, period_end:string}>
      */
-    public function linesForRenewal(int $serviceId, string $due): array
+    public function linesForRenewal(int $serviceId, string $due, string $cycle = 'yearly'): array
     {
         $prices = Domains::priceList($this->db);
         $out = [];
-        foreach ($this->db->all("SELECT * FROM domains WHERE service_id = ? AND managed_by = 'reseller' AND expires_at IS NOT NULL AND status <> 'unregistered'", [$serviceId]) as $d) {
+        foreach ($this->db->all("SELECT * FROM domains WHERE service_id = ? AND managed_by = 'reseller' AND expires_at IS NOT NULL AND status <> 'unregistered'
+                 AND expires_at >= DATE_SUB(CURDATE(), INTERVAL " . self::LAPSED_DAYS . ' DAY) ORDER BY id', [$serviceId]) as $d) {
             $price = Domains::priceFor($d, $prices);
-            if ($price === null || $price < 1 || !self::close((string) $d['expires_at'], $due) || $this->billed($d)) {
+            if ($price === null || $price < 1 || !self::together((string) $d['expires_at'], $due, $cycle) || $this->billed($d)) {
                 continue;
             }
-            $out[] = ['domain_id' => (int) $d['id'], 'description' => self::description($d['domain']), 'qty' => 1, 'unit_kobo' => $price];
+            $out[] = ['domain_id' => (int) $d['id'], 'description' => self::description($d['domain']), 'qty' => 1, 'unit_kobo' => $price] + self::coverage((string) $d['expires_at']);
         }
         return $out;
     }
@@ -68,37 +76,35 @@ final class DomainBilling
     }
 
     /**
-     * Separate invoices for domains that cannot join a hosting invoice. No service is put on them,
-     * so an unpaid domain never suspends hosting.
+     * Invoices for domains coming up for renewal: with the hosting when the account has one to bill,
+     * otherwise the domain alone. A domain-only invoice has no service, so it never suspends hosting.
      * @param callable(int):void $notify
      */
     public function run(string $today, Invoicing $invoicing, callable $notify): string
     {
         $prices = Domains::priceList($this->db);
         $rows = $this->db->all(
-            "SELECT d.*, s.status AS service_status, s.next_due_date, s.price_kobo AS hosting_kobo
-             FROM domains d JOIN clients c ON c.id = d.client_id AND c.status = 'active' LEFT JOIN services s ON s.id = d.service_id
+            "SELECT d.id FROM domains d JOIN clients c ON c.id = d.client_id AND c.status = 'active'
              WHERE d.managed_by = 'reseller' AND d.status <> 'unregistered' AND d.expires_at IS NOT NULL
-               AND d.expires_at >= ? AND d.expires_at <= DATE_ADD(?, INTERVAL " . Domains::SOON_DAYS . ' DAY)',
+               AND d.expires_at >= ? AND d.expires_at <= DATE_ADD(?, INTERVAL " . Domains::SOON_DAYS . ' DAY) ORDER BY d.expires_at, d.id',
             [$today, $today]
         );
         $made = 0;
-        foreach ($rows as $d) {
+        foreach ($rows as $row) {
+            // Read again: an earlier invoice in this run may already carry it (two domains on one account).
+            $d = $this->db->one('SELECT * FROM domains WHERE id = ?', [$row['id']]);
             $price = Domains::priceFor($d, $prices);
             if ($price === null || $price < 1 || $this->billed($d)) {
                 continue;
             }
-            $willBundle = $d['service_status'] === 'active' && (int) $d['hosting_kobo'] > 0 && $d['next_due_date'] !== null
-                && self::close((string) $d['expires_at'], (string) $d['next_due_date'])
-                && $this->db->value('SELECT id FROM invoices WHERE service_id = ? AND renewal_for = ?', [$d['service_id'], $d['next_due_date']]) === null;
-            if ($willBundle) {
-                continue;
+            $id = $this->withHosting($d, $invoicing);
+            if ($id === null) {
+                $id = $invoicing->create([
+                    'client_id' => (int) $d['client_id'], 'kind' => 'domain', 'status' => 'sent', 'due_date' => (string) $d['expires_at'],
+                    'items' => [['description' => self::description($d['domain']), 'qty' => 1, 'unit_kobo' => $price] + self::coverage((string) $d['expires_at'])],
+                ]);
+                $this->markBilled((int) $d['id'], $id);
             }
-            $id = $invoicing->create([
-                'client_id' => (int) $d['client_id'], 'kind' => 'domain', 'status' => 'sent', 'due_date' => (string) $d['expires_at'],
-                'items' => [['description' => self::description($d['domain']), 'qty' => 1, 'unit_kobo' => $price]],
-            ]);
-            $this->markBilled((int) $d['id'], $id);
             $made++;
             try {
                 $notify($id);
@@ -107,6 +113,23 @@ final class DomainBilling
             }
         }
         return "domain invoices created: $made";
+    }
+
+    /** Brings the next hosting renewal forward so both are on one invoice, due on whichever date is first. */
+    public function withHosting(array $d, Invoicing $invoicing): ?int
+    {
+        if ($d['service_id'] === null) {
+            return null;
+        }
+        $s = $this->db->one(
+            "SELECT s.*, p.name AS package_name FROM services s JOIN packages p ON p.id = s.package_id
+             WHERE s.id = ? AND s.client_id = ? AND s.status = 'active' AND s.price_kobo > 0 AND s.next_due_date IS NOT NULL",
+            [$d['service_id'], $d['client_id']]
+        );
+        if ($s === null || !self::together((string) $d['expires_at'], (string) $s['next_due_date'], (string) $s['cycle'])) {
+            return null;
+        }
+        return $invoicing->createRenewal($s, min((string) $s['next_due_date'], (string) $d['expires_at'])); // null: already invoiced
     }
 
     /** Domains the reseller manages that cannot be billed yet, for the dashboard warning. @return string[] */
